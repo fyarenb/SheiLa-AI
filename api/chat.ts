@@ -1853,7 +1853,7 @@ function hasWeatherIntent(message: string, history: ChatHistoryItem[]): boolean 
   return weatherPattern.test(message) || history.slice(-8).some((item) => item.role === 'user' && weatherPattern.test(item.content))
 }
 
-function extractWeatherLocation(message: string): string {
+function extractWeatherLocation(message: string): string | null {
   const match = message.match(/(?:in|for|at)\s+([A-Z][\p{L}.' -]{1,40})/u)
     ?? message.match(/([\p{L}][\p{L}.' -]{1,35})(?:'?(?:da|de|ta|te))\b/iu)
     ?? message.match(/([\p{L}][\p{L}.' -]{1,35})\s+için\b/iu)
@@ -1861,7 +1861,7 @@ function extractWeatherLocation(message: string): string {
     const candidate = match[1].split(/\s+(?:on|for|today|tomorrow|this|next)\b/i)[0].trim().replace(/[?.!,]+$/, '')
     if (!/^(today|tomorrow|tonight|this week|weather|hava|bugün|yarın|akşam|öğleden sonra)$/i.test(candidate)) return candidate
   }
-  return 'Istanbul'
+  return null
 }
 
 function getIsoDateInTimeZone(date: Date, timezone: string): string {
@@ -1902,9 +1902,9 @@ async function getLiveWeather(message: string, history: ChatHistoryItem[], timez
   const previousWeatherMessages = history
     .filter((item) => item.role === 'user' && /\b(weather|temperature|forecast|rain|raining|snow|wind|humidity)\b|hava durumu|hava nasıl|kaç derece|yağmur|kar yağ|rüzgar|sıcaklık|nem/i.test(item.content))
     .slice(-3)
-  const location = extractWeatherLocation(message) !== 'Istanbul'
-    ? extractWeatherLocation(message)
-    : [...previousWeatherMessages].reverse().map((item) => extractWeatherLocation(item.content)).find((item) => item !== 'Istanbul') || 'Istanbul'
+  const location = extractWeatherLocation(message)
+    || [...previousWeatherMessages].reverse().map((item) => extractWeatherLocation(item.content)).find(Boolean)
+    || 'Istanbul'
   const hasDateInCurrentMessage = /\b20\d{2}-\d{2}-\d{2}\b|\b\d{1,2}\s+(January|February|March|April|May|June|July|August|September|October|November|December|Ocak|Şubat|Subat|Mart|Nisan|Mayıs|Mayis|Haziran|Temmuz|Ağustos|Agustos|Eylül|Eylul|Ekim|Kasım|Kasim|Aralık|Aralik)\b|\b(tomorrow|yarın)\b/i.test(message)
   const previousDateMessage = [...previousWeatherMessages].reverse().find((item) => /\b20\d{2}-\d{2}-\d{2}\b|\b\d{1,2}\s+(January|February|March|April|May|June|July|August|September|October|November|December|Ocak|Şubat|Subat|Mart|Nisan|Mayıs|Mayis|Haziran|Temmuz|Ağustos|Agustos|Eylül|Eylul|Ekim|Kasım|Kasim|Aralık|Aralik)\b|\b(tomorrow|yarın)\b/i.test(item.content))
   const targetDate = extractWeatherDate(hasDateInCurrentMessage || !previousDateMessage ? message : previousDateMessage.content, now, timezone)
