@@ -1844,7 +1844,7 @@ type ChatHistoryItem = { role: 'user' | 'assistant'; content: string }
 
 function getConversationContext(history: ChatHistoryItem[]): string {
   return history.slice(-12)
-    .map((item) => \`\${item.role === 'user' ? 'USER' : 'SHEILA'}: \${item.content.slice(0, 3000)}\`)
+    .map((item) => `${item.role === 'user' ? 'USER' : 'SHEILA'}: ${item.content.slice(0, 3000)}`)
     .join('\n')
 }
 
@@ -1865,7 +1865,7 @@ function extractWeatherLocation(message: string): string {
 
 function extractWeatherDate(message: string, now: Date): string {
   const iso = message.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/)
-  if (iso) return \`\${iso[1]}-\${iso[2]}-\${iso[3]}\`
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`
   const monthNames: Record<string, string> = {
     january:'01', february:'02', march:'03', april:'04', may:'05', june:'06', july:'07', august:'08', september:'09', october:'10', november:'11', december:'12',
     ocak:'01', subat:'02', şubat:'02', mart:'03', nisan:'04', mayis:'05', mayıs:'05', haziran:'06', temmuz:'07', agustos:'08', ağustos:'08', eylul:'09', eylül:'09', ekim:'10', kasim:'11', kasım:'11', aralik:'12', aralık:'12',
@@ -1874,7 +1874,7 @@ function extractWeatherDate(message: string, now: Date): string {
   if (named) {
     const month = monthNames[named[2].toLocaleLowerCase('tr-TR')]
     const year = Number(named[3] || now.getFullYear())
-    return \`\${year}-\${month}-\${String(Number(named[1])).padStart(2,'0')}\`
+    return `${year}-${month}-${String(Number(named[1])).padStart(2,'0')}`
   }
   if (/\b(tomorrow|yarın)\b/i.test(message)) {
     const date = new Date(now)
@@ -1888,7 +1888,7 @@ async function getLiveWeather(message: string, history: ChatHistoryItem[], timez
   if (!hasWeatherIntent(message, history)) return null
   const location = extractWeatherLocation(message)
   const targetDate = extractWeatherDate(message, new Date())
-  const geoResponse = await fetch(\`https://geocoding-api.open-meteo.com/v1/search?name=\${encodeURIComponent(location)}&count=1&language=en&format=json\`)
+  const geoResponse = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(location)}&count=1&language=en&format=json`)
   if (!geoResponse.ok) throw new Error('Weather geocoding request failed')
   const geo = await geoResponse.json() as { results?: Array<{ name: string; country?: string; latitude: number; longitude: number; timezone?: string }> }
   const place = geo.results?.[0]
@@ -1901,7 +1901,7 @@ async function getLiveWeather(message: string, history: ChatHistoryItem[], timez
     timezone: place.timezone || timezone || 'Europe/Istanbul',
     forecast_days: '16',
   })
-  const weatherResponse = await fetch(\`https://api.open-meteo.com/v1/forecast?\${params.toString()}\`)
+  const weatherResponse = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`)
   if (!weatherResponse.ok) throw new Error('Weather forecast request failed')
   const data = await weatherResponse.json() as {
     current?: { time: string; temperature_2m: number; apparent_temperature: number; relative_humidity_2m: number; precipitation: number; weather_code: number; wind_speed_10m: number }
@@ -1912,10 +1912,10 @@ async function getLiveWeather(message: string, history: ChatHistoryItem[], timez
   const labels: Record<number,string> = {0:'clear sky',1:'mainly clear',2:'partly cloudy',3:'overcast',45:'fog',48:'depositing rime fog',51:'light drizzle',53:'moderate drizzle',55:'dense drizzle',61:'slight rain',63:'moderate rain',65:'heavy rain',71:'slight snow',73:'moderate snow',75:'heavy snow',80:'rain showers',81:'moderate rain showers',82:'violent rain showers',95:'thunderstorm',96:'thunderstorm with light hail',99:'thunderstorm with heavy hail'}
   const condition = (code: number) => labels[code] || 'variable conditions'
   if (index >= 0 && daily) {
-    return \`Live weather data from Open-Meteo for \${place.name}, \${place.country || ''} on \${targetDate}: \${condition(daily.weather_code[index])}; minimum \${daily.temperature_2m_min[index]}°C; maximum \${daily.temperature_2m_max[index]}°C; maximum precipitation probability \${daily.precipitation_probability_max[index]}%. Use these exact values, state the date and location, and answer in the user's language. Explain that this is a forecast, not a guarantee.\`
+    return `Live weather data from Open-Meteo for ${place.name}, ${place.country || ''} on ${targetDate}: ${condition(daily.weather_code[index])}; minimum ${daily.temperature_2m_min[index]}°C; maximum ${daily.temperature_2m_max[index]}°C; maximum precipitation probability ${daily.precipitation_probability_max[index]}%. Use these exact values, state the date and location, and answer in the user's language. Explain that this is a forecast, not a guarantee.`
   }
   if (data.current) {
-    return \`Live current weather data from Open-Meteo for \${place.name}, \${place.country || ''} at \${data.current.time}: \${condition(data.current.weather_code)}; temperature \${data.current.temperature_2m}°C; feels like \${data.current.apparent_temperature}°C; humidity \${data.current.relative_humidity_2m}%; precipitation \${data.current.precipitation} mm; wind \${data.current.wind_speed_10m} km/h. The requested date \${targetDate} is outside the available 16-day forecast. Do not invent a forecast for that date; state this limitation in the user's language.\`
+    return `Live current weather data from Open-Meteo for ${place.name}, ${place.country || ''} at ${data.current.time}: ${condition(data.current.weather_code)}; temperature ${data.current.temperature_2m}°C; feels like ${data.current.apparent_temperature}°C; humidity ${data.current.relative_humidity_2m}%; precipitation ${data.current.precipitation} mm; wind ${data.current.wind_speed_10m} km/h. The requested date ${targetDate} is outside the available 16-day forecast. Do not invent a forecast for that date; state this limitation in the user's language.`
   }
   return null
 }
@@ -1947,7 +1947,7 @@ export default async function handler(
     } catch {
       temporalContext = `Current date and time: ${new Date().toISOString()}. Default time zone: Europe/Istanbul.`
     }
-    const conversationContext = [temporalContext, getConversationContext(history)].filter(Boolean).join('\\n\\n')
+    const conversationContext = [temporalContext, getConversationContext(history)].filter(Boolean).join('\n\n')
 
     if (!message || typeof message !== 'string') {
       return res.status(400).json({
