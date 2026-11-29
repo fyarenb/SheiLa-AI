@@ -226,7 +226,7 @@ function renderSheilaContent(
     const punctuationFixedAnswer = citationAnswer
   
   const nextStepMatch = punctuationFixedAnswer.match(
-  /(?:^|\n)\s*(?:\*{0,2}\s*)?(?:#{1,3}\s*)?(?:Next Step|Sonraki Adım)\s*(?:→|:)?\s*\n?([\s\S]*?)(?=\n\s*(?:#{1,3}\s+|\*{0,2}\s*(?:Next Step|Sonraki Adım)\b)|\s*$)/i,
+  /(?:^|\n)\s*(?:\*{0,2}\s*)?(?:#{1,3}\s*)?(?:Next Step|Sonraki Adım)\s*(?:🧭\s*)?(?:→|:)?\s*\n?([\s\S]*?)(?=\n\s*(?:#{1,3}\s+|\*{0,2}\s*(?:Next Step|Sonraki Adım)\b)|\s*$)/i,
 )
 
   const nextStepQuestion = nextStepMatch
@@ -322,7 +322,7 @@ function renderSheilaContent(
       onClick={() => onNextStep(nextStepQuestion, true)}
     >
             <span className="next-step-label">
-        {isGroqResponse ? '🧭 ' : ''}{isTurkish ? 'Sonraki Adım' : 'Next Step'}
+        {'🧭 '}{isTurkish ? 'Sonraki Adım' : 'Next Step'}
       </span>
       <span className="next-step-arrow">→</span>
       <span className="next-step-question">
