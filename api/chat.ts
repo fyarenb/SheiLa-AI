@@ -1863,7 +1863,18 @@ function extractWeatherLocation(message: string): string {
   return 'Istanbul'
 }
 
-function extractWeatherDate(message: string, now: Date): string {
+function getIsoDateInTimeZone(date: Date, timezone: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    timeZone: timezone,
+  }).formatToParts(date)
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]))
+  return `${values.year}-${values.month}-${values.day}`
+}
+
+function extractWeatherDate(message: string, now: Date, timezone: string): string {
   const iso = message.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/)
   if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`
   const monthNames: Record<string, string> = {
@@ -1877,17 +1888,17 @@ function extractWeatherDate(message: string, now: Date): string {
     return `${year}-${month}-${String(Number(named[1])).padStart(2,'0')}`
   }
   if (/\b(tomorrow|yarın)\b/i.test(message)) {
-    const date = new Date(now)
-    date.setDate(date.getDate()+1)
-    return date.toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' })
+    const [year, month, day] = getIsoDateInTimeZone(now, timezone).split('-').map(Number)
+    const tomorrow = new Date(Date.UTC(year, month - 1, day + 1))
+    return `${tomorrow.getUTCFullYear()}-${String(tomorrow.getUTCMonth() + 1).padStart(2, '0')}-${String(tomorrow.getUTCDate()).padStart(2, '0')}`
   }
-  return now.toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' })
+  return getIsoDateInTimeZone(now, timezone)
 }
 
-async function getLiveWeather(message: string, history: ChatHistoryItem[], timezone: string): Promise<string | null> {
+async function getLiveWeather(message: string, history: ChatHistoryItem[], timezone: string, now: Date): Promise<string | null> {
   if (!hasWeatherIntent(message, history)) return null
   const location = extractWeatherLocation(message)
-  const targetDate = extractWeatherDate(message, new Date())
+  const targetDate = extractWeatherDate(message, now, timezone)
   const geoResponse = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(location)}&count=1&language=en&format=json`)
   if (!geoResponse.ok) throw new Error('Weather geocoding request failed')
   const geo = await geoResponse.json() as { results?: Array<{ name: string; country?: string; latitude: number; longitude: number; timezone?: string }> }
@@ -1943,7 +1954,7 @@ export default async function handler(
     const validClientDate = Number.isNaN(clientDate.getTime()) ? new Date() : clientDate
     let temporalContext = ''
     try {
-      temporalContext = `User's local date and time: ${new Intl.DateTimeFormat('en-GB', { dateStyle: 'full', timeStyle: 'long', timeZone: timezone }).format(validClientDate)}. Time zone: ${timezone}. Interpret relative dates and times using this context unless the user explicitly specifies another location or time zone.`
+      temporalContext = `User's local date and time: ${new Intl.DateTimeFormat('en-GB', { dateStyle: 'full', timeStyle: 'long', timeZone: timezone }).format(validClientDate)}. Time zone: ${timezone}. Default city context: Istanbul, Türkiye, when a local city is needed and none is specified. Interpret relative dates and times using this context unless the user explicitly specifies another location or time zone.`
     } catch {
       temporalContext = `Current date and time: ${new Date().toISOString()}. Default time zone: Europe/Istanbul.`
     }
@@ -1978,7 +1989,7 @@ export default async function handler(
       return res.status(200).send(greetingReply)
     }
 
-          const weatherContext = await getLiveWeather(message, history, timezone).catch((error) => {
+          const weatherContext = await getLiveWeather(message, history, timezone, validClientDate).catch((error) => {
         console.error('SheiLa live weather lookup failed:', error)
         return null
       })
