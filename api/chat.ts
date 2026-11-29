@@ -1337,6 +1337,51 @@ function linkAuraMusicMentionsForGemini(answer: string, message: string): string
     .join('')
 }
 
+
+function getContextualNextStepQuestion(message: string, isTurkish: boolean): string {
+  const q = message.toLocaleLowerCase('tr-TR')
+
+  if (/hava|weather|yağmur|yagmur|sıcaklık|sicaklik|forecast|yağış|yagis/.test(q)) {
+    return isTurkish
+      ? 'İstersen saatlik tahmini ve yağışın gün içinde hangi saatlerde beklendiğini de kontrol edebilirim.'
+      : 'Would you like me to check the hourly forecast and when rain is expected?'
+  }
+  if (/iş|is ilan|job|career|internship|staj|fellowship|burs|freelance|remote|uzaktan|başvuru|basvuru/.test(q)) {
+    return isTurkish
+      ? 'İstersen uygun fırsatları konum, uzaktan çalışma, son başvuru tarihi ve uygunluk şartlarına göre daraltabilirim.'
+      : 'Would you like me to narrow the opportunities by location, remote status, deadlines, and eligibility?'
+  }
+  if (/ai tool|yapay zeka aracı|yapay zekâ aracı|platform|tool|araç|arac/.test(q)) {
+    return isTurkish
+      ? 'İstersen öne çıkan seçenekleri özellik, kullanım kolaylığı ve fiyat açısından karşılaştırabilirim.'
+      : 'Would you like me to compare the leading options by features, ease of use, and pricing?'
+  }
+  if (/karşılaştır|karsilastir|compare|vs\.?\b|farkı|farki|difference/.test(q)) {
+    return isTurkish
+      ? 'İstersen seçenekleri ihtiyaçlarına göre ağırlıklandırıp hangi durumda hangisinin daha mantıklı olduğunu çıkarabilirim.'
+      : 'Would you like me to weigh the options against your priorities and identify which fits each use case?'
+  }
+  if (/nasıl|nasil|how to|adım|adim|başla|basla|kurulum|setup/.test(q)) {
+    return isTurkish
+      ? 'İstersen bunu uygulayabileceğin somut, adım adım bir plana dönüştürebilirim.'
+      : 'Would you like me to turn this into a practical step-by-step plan?'
+  }
+
+  return isTurkish
+    ? 'İstersen bu konunun en önemli ayrıntılarını, pratik etkilerini veya uygulanabilir sonraki adımlarını birlikte derinleştirebilirim.'
+    : 'Would you like me to explore the most important details, practical implications, or actionable next steps?'
+}
+
+function ensureContextualNextStep(answer: string, message: string, isTurkish: boolean): string {
+  const headingPattern = /(?:^|\\n)\\s*(?:#{1,3}\\s*)?(?:\\*\\*)?(?:Next Step|Sonraki Adım)(?:\\*\\*)?\\s*(?:🧭)?\\s*(?:→|:)?\\s*([\\s\\S]*?)(?=\\n\\s*(?:#{1,3}\\s+|\\*\\*(?:Next Step|Sonraki Adım)\\b)|$)/i
+  const match = answer.match(headingPattern)
+  if (match && match[1].replace(/\\s/g, '').length > 8) return answer
+  const question = getContextualNextStepQuestion(message, isTurkish)
+  const cleanAnswer = match ? answer.replace(match[0], '').trim() : answer.trim()
+  const heading = isTurkish ? 'Sonraki Adım' : 'Next Step'
+  return cleanAnswer + (cleanAnswer ? '\\n\\n' : '') + '## ' + heading + ' 🧭\\n\\n' + question
+}
+
 function ensureGeminiNextStepEmoji(answer: string, isTurkish: boolean): string {
   const expectedHeading = isTurkish ? 'Sonraki Adım' : 'Next Step'
 
@@ -2458,6 +2503,11 @@ if (!groqText.trim()) {
       // Gemini-only: link the Turkish AURA group's name and ensure its follow-up heading has an emoji.
       answerText = linkAuraMusicMentionsForGemini(answerText, message)
       answerText = ensureGeminiNextStepEmoji(answerText, isTurkishMessage(message))
+    }
+
+    // Always provide a relevant, clickable follow-up question after substantive answers.
+    if (!isGreetingMessage(message)) {
+      answerText = ensureContextualNextStep(answerText, message, isTurkishMessage(message))
     }
 
     res.write(answerText)
