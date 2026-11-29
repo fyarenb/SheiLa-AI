@@ -1856,8 +1856,9 @@ function hasWeatherIntent(message: string, history: ChatHistoryItem[]): boolean 
 function extractWeatherLocation(message: string): string {
   const match = message.match(/(?:in|for|at)\s+([A-Z][\p{L}.' -]{1,40})/u)
     ?? message.match(/([\p{L}][\p{L}.' -]{1,35})(?:'?(?:da|de|ta|te))\b/iu)
+    ?? message.match(/([\p{L}][\p{L}.' -]{1,35})\s+için\b/iu)
   if (match?.[1]) {
-    const candidate = match[1].trim().replace(/[?.!,]+$/, '')
+    const candidate = match[1].split(/\s+(?:on|for|today|tomorrow|this|next)\b/i)[0].trim().replace(/[?.!,]+$/, '')
     if (!/^(today|tomorrow|tonight|this week|weather|hava|bugün|yarın|akşam|öğleden sonra)$/i.test(candidate)) return candidate
   }
   return 'Istanbul'
@@ -1884,7 +1885,8 @@ function extractWeatherDate(message: string, now: Date, timezone: string): strin
   const named = message.match(/\b(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December|Ocak|Şubat|Subat|Mart|Nisan|Mayıs|Mayis|Haziran|Temmuz|Ağustos|Agustos|Eylül|Eylul|Ekim|Kasım|Kasim|Aralık|Aralik)(?:\s+(20\d{2}))?\b/i)
   if (named) {
     const month = monthNames[named[2].toLocaleLowerCase('tr-TR')]
-    const year = Number(named[3] || now.getFullYear())
+    const localYear = Number(getIsoDateInTimeZone(now, timezone).slice(0, 4))
+    const year = Number(named[3] || localYear)
     return `${year}-${month}-${String(Number(named[1])).padStart(2,'0')}`
   }
   if (/\b(tomorrow|yarın)\b/i.test(message)) {
@@ -1897,8 +1899,15 @@ function extractWeatherDate(message: string, now: Date, timezone: string): strin
 
 async function getLiveWeather(message: string, history: ChatHistoryItem[], timezone: string, now: Date): Promise<string | null> {
   if (!hasWeatherIntent(message, history)) return null
-  const location = extractWeatherLocation(message)
-  const targetDate = extractWeatherDate(message, now, timezone)
+  const previousWeatherMessages = history
+    .filter((item) => item.role === 'user' && /\b(weather|temperature|forecast|rain|raining|snow|wind|humidity)\b|hava durumu|hava nasıl|kaç derece|yağmur|kar yağ|rüzgar|sıcaklık|nem/i.test(item.content))
+    .slice(-3)
+  const location = extractWeatherLocation(message) !== 'Istanbul'
+    ? extractWeatherLocation(message)
+    : [...previousWeatherMessages].reverse().map((item) => extractWeatherLocation(item.content)).find((item) => item !== 'Istanbul') || 'Istanbul'
+  const hasDateInCurrentMessage = /\b20\d{2}-\d{2}-\d{2}\b|\b\d{1,2}\s+(January|February|March|April|May|June|July|August|September|October|November|December|Ocak|Şubat|Subat|Mart|Nisan|Mayıs|Mayis|Haziran|Temmuz|Ağustos|Agustos|Eylül|Eylul|Ekim|Kasım|Kasim|Aralık|Aralik)\b|\b(tomorrow|yarın)\b/i.test(message)
+  const previousDateMessage = [...previousWeatherMessages].reverse().find((item) => /\b20\d{2}-\d{2}-\d{2}\b|\b\d{1,2}\s+(January|February|March|April|May|June|July|August|September|October|November|December|Ocak|Şubat|Subat|Mart|Nisan|Mayıs|Mayis|Haziran|Temmuz|Ağustos|Agustos|Eylül|Eylul|Ekim|Kasım|Kasim|Aralık|Aralik)\b|\b(tomorrow|yarın)\b/i.test(item.content))
+  const targetDate = extractWeatherDate(hasDateInCurrentMessage || !previousDateMessage ? message : previousDateMessage.content, now, timezone)
   const geoResponse = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(location)}&count=1&language=en&format=json`)
   if (!geoResponse.ok) throw new Error('Weather geocoding request failed')
   const geo = await geoResponse.json() as { results?: Array<{ name: string; country?: string; latitude: number; longitude: number; timezone?: string }> }
