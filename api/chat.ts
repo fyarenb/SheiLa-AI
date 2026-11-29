@@ -2012,6 +2012,7 @@ export default async function handler(
         ? "REQUESTER COUNTRY CONTEXT: The requester's country is " + requesterCountry.name + " (" + requesterCountry.code + "), inferred from the request IP unless explicitly stated in the message. Consider this country when interpreting ambiguous local names and when researching location-sensitive topics such as artists and music groups, companies, institutions, laws, services, and opportunities. For ambiguous names, prioritize well-supported candidates from or relevant to this country, and clearly distinguish similarly named entities. If the user explicitly names a different country or location, that explicit location takes priority. Do not assume every question is country-specific; preserve global scope when the question is global."
         : "REQUESTER COUNTRY CONTEXT: No reliable requester-country information is available. Do not guess the user's country. Use any location stated explicitly in the question; otherwise preserve the appropriate global scope."
 
+      const isWeatherRequest = Boolean(weatherContext)
       const isCasual = isCasualMessage(message)
       const isGeminiSimple = isGeminiSimpleGreeting(message)
       const responseLevel = isGeminiSimple ? 'simple' : (isCasual ? 'casual' : classifyQuestion(message))
@@ -2045,7 +2046,28 @@ export default async function handler(
         sources = getSources(search)
       }
 
-      const researchPrompt = isCasual
+      const researchPrompt = isWeatherRequest
+        ? `
+CONVERSATION HISTORY:
+${conversationContext || 'No earlier conversation.'}
+
+USER QUESTION:
+${message}
+
+VERIFIED LIVE WEATHER DATA:
+${weatherContext}
+
+TASK:
+Answer in the user's language using only the verified live weather data above. Do not invent or estimate temperatures, conditions, precipitation probabilities, or wind speeds.
+Use a compact, readable format with these emoji labels on separate lines when the corresponding data is available:
+📍 Location: city and country
+🌤️ Conditions: weather description
+🌡️ Temperature: current temperature or forecast minimum and maximum, with °C
+🌧️ Rain: precipitation amount or precipitation probability, as supplied
+💨 Wind: wind speed, as supplied
+Mention the exact date for forecasts. Omit fields not present in the data. If the requested date is outside the forecast range, clearly say so instead of presenting current weather as that date's forecast. Keep the response concise and do not add unrelated research headings or citations.
+`
+        : isCasual
         ? `
 CONVERSATION HISTORY:
 ${conversationContext || 'No earlier conversation.'}
