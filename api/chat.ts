@@ -1840,6 +1840,86 @@ function isTurkishMessage(message: string): boolean {
 }
 
   
+type ChatHistoryItem = { role: 'user' | 'assistant'; content: string }
+
+function getConversationContext(history: ChatHistoryItem[]): string {
+  return history.slice(-12)
+    .map((item) => \`\${item.role === 'user' ? 'USER' : 'SHEILA'}: \${item.content.slice(0, 3000)}\`)
+    .join('\n')
+}
+
+function hasWeatherIntent(message: string, history: ChatHistoryItem[]): boolean {
+  const weatherPattern = /\b(weather|temperature|forecast|rain|raining|snow|wind|humidity)\b|hava durumu|hava nasıl|kaç derece|yağmur|kar yağ|rüzgar|sıcaklık|nem/i
+  return weatherPattern.test(message) || history.slice(-8).some((item) => item.role === 'user' && weatherPattern.test(item.content))
+}
+
+function extractWeatherLocation(message: string): string {
+  const match = message.match(/(?:in|for|at)\s+([A-Z][\p{L}.' -]{1,40})/u)
+    ?? message.match(/([\p{L}][\p{L}.' -]{1,35})(?:'?(?:da|de|ta|te))\b/iu)
+  if (match?.[1]) {
+    const candidate = match[1].trim().replace(/[?.!,]+$/, '')
+    if (!/^(today|tomorrow|tonight|this week|weather|hava|bugün|yarın|akşam|öğleden sonra)$/i.test(candidate)) return candidate
+  }
+  return 'Istanbul'
+}
+
+function extractWeatherDate(message: string, now: Date): string {
+  const iso = message.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/)
+  if (iso) return \`\${iso[1]}-\${iso[2]}-\${iso[3]}\`
+  const monthNames: Record<string, string> = {
+    january:'01', february:'02', march:'03', april:'04', may:'05', june:'06', july:'07', august:'08', september:'09', october:'10', november:'11', december:'12',
+    ocak:'01', subat:'02', şubat:'02', mart:'03', nisan:'04', mayis:'05', mayıs:'05', haziran:'06', temmuz:'07', agustos:'08', ağustos:'08', eylul:'09', eylül:'09', ekim:'10', kasim:'11', kasım:'11', aralik:'12', aralık:'12',
+  }
+  const named = message.match(/\b(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December|Ocak|Şubat|Subat|Mart|Nisan|Mayıs|Mayis|Haziran|Temmuz|Ağustos|Agustos|Eylül|Eylul|Ekim|Kasım|Kasim|Aralık|Aralik)(?:\s+(20\d{2}))?\b/i)
+  if (named) {
+    const month = monthNames[named[2].toLocaleLowerCase('tr-TR')]
+    const year = Number(named[3] || now.getFullYear())
+    return \`\${year}-\${month}-\${String(Number(named[1])).padStart(2,'0')}\`
+  }
+  if (/\b(tomorrow|yarın)\b/i.test(message)) {
+    const date = new Date(now)
+    date.setDate(date.getDate()+1)
+    return date.toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' })
+  }
+  return now.toLocaleDateString('en-CA', { timeZone: 'Europe/Istanbul' })
+}
+
+async function getLiveWeather(message: string, history: ChatHistoryItem[], timezone: string): Promise<string | null> {
+  if (!hasWeatherIntent(message, history)) return null
+  const location = extractWeatherLocation(message)
+  const targetDate = extractWeatherDate(message, new Date())
+  const geoResponse = await fetch(\`https://geocoding-api.open-meteo.com/v1/search?name=\${encodeURIComponent(location)}&count=1&language=en&format=json\`)
+  if (!geoResponse.ok) throw new Error('Weather geocoding request failed')
+  const geo = await geoResponse.json() as { results?: Array<{ name: string; country?: string; latitude: number; longitude: number; timezone?: string }> }
+  const place = geo.results?.[0]
+  if (!place) return null
+  const params = new URLSearchParams({
+    latitude: String(place.latitude),
+    longitude: String(place.longitude),
+    current: 'temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m',
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+    timezone: place.timezone || timezone || 'Europe/Istanbul',
+    forecast_days: '16',
+  })
+  const weatherResponse = await fetch(\`https://api.open-meteo.com/v1/forecast?\${params.toString()}\`)
+  if (!weatherResponse.ok) throw new Error('Weather forecast request failed')
+  const data = await weatherResponse.json() as {
+    current?: { time: string; temperature_2m: number; apparent_temperature: number; relative_humidity_2m: number; precipitation: number; weather_code: number; wind_speed_10m: number }
+    daily?: { time: string[]; weather_code: number[]; temperature_2m_max: number[]; temperature_2m_min: number[]; precipitation_probability_max: number[] }
+  }
+  const daily = data.daily
+  const index = daily?.time?.indexOf(targetDate) ?? -1
+  const labels: Record<number,string> = {0:'clear sky',1:'mainly clear',2:'partly cloudy',3:'overcast',45:'fog',48:'depositing rime fog',51:'light drizzle',53:'moderate drizzle',55:'dense drizzle',61:'slight rain',63:'moderate rain',65:'heavy rain',71:'slight snow',73:'moderate snow',75:'heavy snow',80:'rain showers',81:'moderate rain showers',82:'violent rain showers',95:'thunderstorm',96:'thunderstorm with light hail',99:'thunderstorm with heavy hail'}
+  const condition = (code: number) => labels[code] || 'variable conditions'
+  if (index >= 0 && daily) {
+    return \`Live weather data from Open-Meteo for \${place.name}, \${place.country || ''} on \${targetDate}: \${condition(daily.weather_code[index])}; minimum \${daily.temperature_2m_min[index]}°C; maximum \${daily.temperature_2m_max[index]}°C; maximum precipitation probability \${daily.precipitation_probability_max[index]}%. Use these exact values, state the date and location, and answer in the user's language. Explain that this is a forecast, not a guarantee.\`
+  }
+  if (data.current) {
+    return \`Live current weather data from Open-Meteo for \${place.name}, \${place.country || ''} at \${data.current.time}: \${condition(data.current.weather_code)}; temperature \${data.current.temperature_2m}°C; feels like \${data.current.apparent_temperature}°C; humidity \${data.current.relative_humidity_2m}%; precipitation \${data.current.precipitation} mm; wind \${data.current.wind_speed_10m} km/h. The requested date \${targetDate} is outside the available 16-day forecast. Do not invent a forecast for that date; state this limitation in the user's language.\`
+  }
+  return null
+}
+
 export default async function handler(
   req: VercelRequest,
   res: VercelResponse,
@@ -1852,6 +1932,14 @@ export default async function handler(
 
   try {
     const message = req.body?.message
+    const history: ChatHistoryItem[] = Array.isArray(req.body?.history)
+      ? req.body.history
+          .filter((item: any) => item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string')
+          .slice(-12)
+          .map((item: any) => ({ role: item.role, content: item.content.slice(0, 3000) }))
+      : []
+    const timezone = typeof req.body?.timezone === 'string' ? req.body.timezone : 'Europe/Istanbul'
+    const conversationContext = getConversationContext(history)
 
     if (!message || typeof message !== 'string') {
       return res.status(400).json({
@@ -1882,7 +1970,12 @@ export default async function handler(
       return res.status(200).send(greetingReply)
     }
 
-          const languageInstruction = isTurkishMessage(message)
+          const weatherContext = await getLiveWeather(message, history, timezone).catch((error) => {
+        console.error('SheiLa live weather lookup failed:', error)
+        return null
+      })
+
+      const languageInstruction = isTurkishMessage(message)
         ? "MANDATORY LANGUAGE: The user's message is in Turkish. Write the entire answer in fluent, natural Turkish, including every heading, finding title, explanation, list item, and conclusion. Keep proper names and official product names in their original form. Do not answer in English."
         : "MANDATORY LANGUAGE: Write the entire answer in the same language as the user's message. Do not switch languages unless explicitly requested."
 
@@ -1904,7 +1997,10 @@ export default async function handler(
       if (!isCasual) {
         const searchStart = Date.now()
 
-        const search = await searchWeb(message, requesterCountry)
+        const searchQuery = conversationContext
+          ? `Conversation context:\n${conversationContext}\n\nCurrent user message: ${message}`
+          : message
+        const search = await searchWeb(searchQuery, requesterCountry)
         console.log(
           `SheiLa search strategy: ${isOrganizationResearchRequest(message) ? 'named-organization multi-angle' : 'standard'}`,
         )
@@ -1923,9 +2019,14 @@ export default async function handler(
 
       const researchPrompt = isCasual
         ? `
-USER MESSAGE:
+CONVERSATION HISTORY:
+${conversationContext || 'No earlier conversation.'}
 
+USER MESSAGE:
 ${message}
+
+LIVE WEATHER DATA:
+${weatherContext || 'No live weather lookup was used.'}
 
 TASK:
 
@@ -1934,9 +2035,14 @@ Do not force research headings or citations. Reply in the same language, warmly 
 `
         : isSimple
           ? `
-USER QUESTION:
+CONVERSATION HISTORY:
+${conversationContext || 'No earlier conversation.'}
 
+USER QUESTION:
 ${message}
+
+LIVE WEATHER DATA:
+${weatherContext || 'No live weather lookup was used.'}
 
 AVAILABLE WEB SOURCES:
 
@@ -1952,9 +2058,14 @@ Do not omit important qualifications for brevity. If the sources do not establis
 `
           : isMedium
             ? `
-USER QUESTION:
+CONVERSATION HISTORY:
+${conversationContext || 'No earlier conversation.'}
 
+USER QUESTION:
 ${message}
+
+LIVE WEATHER DATA:
+${weatherContext || 'No live weather lookup was used.'}
 
 AVAILABLE WEB SOURCES:
 
@@ -1970,9 +2081,14 @@ Do not force the full research-brief structure, exactly three findings, or a Nex
 Do not invent facts or citations. If the sources are incomplete or conflicting, explain the limitation.
 `
             : `
-USER REQUEST:
+CONVERSATION HISTORY:
+${conversationContext || 'No earlier conversation.'}
 
+USER REQUEST:
 ${message}
+
+LIVE WEATHER DATA:
+${weatherContext || 'No live weather lookup was used.'}
 
 WEB RESEARCH RESULTS:
 
@@ -2074,15 +2190,27 @@ Do not invent facts, citations, or unsupported conclusions. Do not create a Sour
   const isGroqGreeting = isGroqSimpleGreeting(message)
   const groqPrompt = isGroqGreeting
     ? [
+        'CONVERSATION HISTORY:',
+        conversationContext || 'No earlier conversation.',
+        '',
         'USER MESSAGE:',
         message,
+        '',
+        'LIVE WEATHER DATA:',
+        weatherContext || 'No live weather lookup was used.',
         '',
         'TASK:',
         'Reply briefly and naturally in the user language. Do not add research sections or citations.',
       ].join('\n')
     : [
+        'CONVERSATION HISTORY:',
+        conversationContext || 'No earlier conversation.',
+        '',
         'USER QUESTION:',
         message,
+        '',
+        'LIVE WEATHER DATA:',
+        weatherContext || 'No live weather lookup was used.',
         '',
         'AVAILABLE WEB SOURCES:',
         searchContext,
