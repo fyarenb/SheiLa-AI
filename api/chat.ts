@@ -1939,7 +1939,15 @@ export default async function handler(
           .map((item: any) => ({ role: item.role, content: item.content.slice(0, 3000) }))
       : []
     const timezone = typeof req.body?.timezone === 'string' ? req.body.timezone : 'Europe/Istanbul'
-    const conversationContext = getConversationContext(history)
+    const clientDate = typeof req.body?.localDateTime === 'string' ? new Date(req.body.localDateTime) : new Date()
+    const validClientDate = Number.isNaN(clientDate.getTime()) ? new Date() : clientDate
+    let temporalContext = ''
+    try {
+      temporalContext = `User's local date and time: ${new Intl.DateTimeFormat('en-GB', { dateStyle: 'full', timeStyle: 'long', timeZone: timezone }).format(validClientDate)}. Time zone: ${timezone}. Interpret relative dates and times using this context unless the user explicitly specifies another location or time zone.`
+    } catch {
+      temporalContext = `Current date and time: ${new Date().toISOString()}. Default time zone: Europe/Istanbul.`
+    }
+    const conversationContext = [temporalContext, getConversationContext(history)].filter(Boolean).join('\\n\\n')
 
     if (!message || typeof message !== 'string') {
       return res.status(400).json({
