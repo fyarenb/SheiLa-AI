@@ -524,6 +524,14 @@ function App() {
     const currentIsNextStepResponse = isNextStepResponse
     setIsNextStepResponse(false)
 
+    const conversationHistory = messages
+      .slice(-12)
+      .map((item) => ({
+        role: item.role === 'user' ? 'user' : 'assistant',
+        content: item.content,
+      }))
+      .filter((item) => item.content.trim())
+
     setChatStarted(true)
     setMessages((current) => [
       ...current,
@@ -556,6 +564,9 @@ function App() {
         },
         body: JSON.stringify({
           message: trimmedMessage,
+          history: conversationHistory,
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Istanbul',
+          localDateTime: new Date().toISOString(),
         }),
       })
 
