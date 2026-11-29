@@ -226,8 +226,8 @@ function renderSheilaContent(
     const punctuationFixedAnswer = citationAnswer
   
   const nextStepMatch = punctuationFixedAnswer.match(
-  /(?:^|\n)\s*(?:\*{0,2}\s*)?(?:#{1,3}\s*)?(?:Next Step|Sonraki Adım)\s*(?:🧭\s*)?(?:→|:)?\s*\n?([\s\S]*?)(?=\n\s*(?:#{1,3}\s+|\*{0,2}\s*(?:Next Step|Sonraki Adım)\b)|\s*$)/i,
-)
+    /(?:^|\n)\s*(?:#{1,3}\s*)?(?:\*\*)?(?:Next Step|Sonraki Adım)(?:\*\*)?\s*(?:🧭)?\s*(?:→|:)?\s*([\s\S]*?)(?=\n\s*(?:#{1,3}\s+|\*\*(?:Next Step|Sonraki Adım)\b)|$)/i,
+  )
 
   const nextStepQuestion = nextStepMatch
   ? nextStepMatch[1]
@@ -498,20 +498,19 @@ function App() {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [isNextStepResponse, setIsNextStepResponse] = useState(false)
   const submitResearchQuestion = (
-  question: string,
-  isNextStepResponse = false,
-) => {
-  setMessage(question)
-  setIsNextStepResponse(isNextStepResponse)
+    question: string,
+    isNextStepResponse = false,
+  ) => {
+    const form = document.querySelector('form.chat-box') as HTMLFormElement | null
+    const input = form?.querySelector('input') as HTMLInputElement | null
+    if (!form || !input || !question.trim()) return
 
-  window.setTimeout(() => {
-    const form = document.querySelector(
-      'form.chat-box',
-    ) as HTMLFormElement | null
-
-    form?.requestSubmit()
-  }, 0)
-}
+    setMessage(question)
+    setIsNextStepResponse(isNextStepResponse)
+    input.value = question
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    window.setTimeout(() => form.requestSubmit(), 0)
+  }
 
   const handleSubmit = async (
     event: React.FormEvent<HTMLFormElement>,
