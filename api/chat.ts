@@ -1931,11 +1931,29 @@ async function getLiveWeather(message: string, history: ChatHistoryItem[], timez
   const index = daily?.time?.indexOf(targetDate) ?? -1
   const labels: Record<number,string> = {0:'clear sky',1:'mainly clear',2:'partly cloudy',3:'overcast',45:'fog',48:'depositing rime fog',51:'light drizzle',53:'moderate drizzle',55:'dense drizzle',61:'slight rain',63:'moderate rain',65:'heavy rain',71:'slight snow',73:'moderate snow',75:'heavy snow',80:'rain showers',81:'moderate rain showers',82:'violent rain showers',95:'thunderstorm',96:'thunderstorm with light hail',99:'thunderstorm with heavy hail'}
   const condition = (code: number) => labels[code] || 'variable conditions'
+  const trLabels: Record<number, string> = {0:'Açık',1:'Çoğunlukla açık',2:'Parçalı bulutlu',3:'Kapalı',45:'Sisli',48:'Yoğun sisli',51:'Hafif çisenti',53:'Çisenti',55:'Kuvvetli çisenti',61:'Hafif yağmurlu',63:'Yağmurlu',65:'Kuvvetli yağmurlu',71:'Hafif karlı',73:'Karlı',75:'Kuvvetli karlı',80:'Sağanak yağışlı',81:'Sağanak yağışlı',82:'Kuvvetli sağanak',95:'Gök gürültülü fırtına',96:'Dolu ihtimalli fırtına',99:'Kuvvetli dolulu fırtına'}
+  const weatherDateLabel = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'long', timeZone: place.timezone || timezone }).format(new Date(targetDate + 'T12:00:00Z'))
   if (index >= 0 && daily) {
-    return `Live weather data from Open-Meteo for ${place.name}, ${place.country || ''} on ${targetDate}: ${condition(daily.weather_code[index])}; minimum ${daily.temperature_2m_min[index]}°C; maximum ${daily.temperature_2m_max[index]}°C; maximum precipitation probability ${daily.precipitation_probability_max[index]}%. Use these exact values, state the date and location, and answer in the user's language. Explain that this is a forecast, not a guarantee.`
+    return [
+      `📍 Konum: ${place.name}, ${place.country || ''}`,
+      `📅 Tarih: ${weatherDateLabel}`,
+      `🌤️ Hava durumu: ${trLabels[daily.weather_code[index]] || 'Değişken hava koşulları'}`,
+      `🌡️ Sıcaklık: En düşük ${daily.temperature_2m_min[index]}°C, en yüksek ${daily.temperature_2m_max[index]}°C`,
+      `🌧️ Yağış ihtimali: %${daily.precipitation_probability_max[index]}`,
+      '💨 Rüzgâr: Günlük rüzgâr verisi alınmadı.',
+      'Bu değerler tahmindir; gerçekleşen hava koşulları değişebilir.',
+    ].join('\\n')
   }
   if (data.current) {
-    return `Live current weather data from Open-Meteo for ${place.name}, ${place.country || ''} at ${data.current.time}: ${condition(data.current.weather_code)}; temperature ${data.current.temperature_2m}°C; feels like ${data.current.apparent_temperature}°C; humidity ${data.current.relative_humidity_2m}%; precipitation ${data.current.precipitation} mm; wind ${data.current.wind_speed_10m} km/h. The requested date ${targetDate} is outside the available 16-day forecast. Do not invent a forecast for that date; state this limitation in the user's language.`
+    return [
+      `📍 Konum: ${place.name}, ${place.country || ''}`,
+      `🕒 Güncel veri zamanı: ${data.current.time}`,
+      `🌤️ Hava durumu: ${trLabels[data.current.weather_code] || 'Değişken hava koşulları'}`,
+      `🌡️ Sıcaklık: ${data.current.temperature_2m}°C (hissedilen ${data.current.apparent_temperature}°C)`,
+      `🌧️ Yağış: ${data.current.precipitation} mm`,
+      `💨 Rüzgâr: ${data.current.wind_speed_10m} km/sa`,
+      `İstenen ${targetDate} tarihi 16 günlük tahmin aralığının dışında; bu nedenle o tarih için tahmin verilemiyor.`,
+    ].join('\\n')
   }
   return null
 }
