@@ -1373,15 +1373,14 @@ function getContextualNextStepQuestion(message: string, isTurkish: boolean): str
 }
 
 function ensureContextualNextStep(answer: string, message: string, isTurkish: boolean): string {
-  const headingPattern = /(?:^|\\n)\\s*(?:#{1,3}\\s*)?(?:\\*\\*)?(?:Next Step|Sonraki Adım)(?:\\*\\*)?\\s*(?:🧭)?\\s*(?:→|:)?\\s*([\\s\\S]*?)(?=\\n\\s*(?:#{1,3}\\s+|\\*\\*(?:Next Step|Sonraki Adım)\\b)|$)/i
+  const headingPattern = /(?:^|\n)\s*(?:#{1,3}\s*)?(?:\*\*)?(?:Next Step|Sonraki Adım)(?:\*\*)?\s*(?:🧭)?\s*(?:→|:)?\s*([\s\S]*?)(?=\n\s*(?:#{1,3}\s+|\*\*(?:Next Step|Sonraki Adım)\b)|$)/i
   const match = answer.match(headingPattern)
-  if (match && match[1].replace(/\\s/g, '').length > 8) return answer
+  if (match && match[1].replace(/\s/g, '').length > 8) return answer
   const question = getContextualNextStepQuestion(message, isTurkish)
   const cleanAnswer = match ? answer.replace(match[0], '').trim() : answer.trim()
   const heading = isTurkish ? 'Sonraki Adım' : 'Next Step'
-  return cleanAnswer + (cleanAnswer ? '\\n\\n' : '') + '## ' + heading + ' 🧭\\n\\n' + question
+  return cleanAnswer + (cleanAnswer ? '\n\n' : '') + '## ' + heading + ' 🧭\n\n' + question
 }
-
 function ensureGeminiNextStepEmoji(answer: string, isTurkish: boolean): string {
   const expectedHeading = isTurkish ? 'Sonraki Adım' : 'Next Step'
 
