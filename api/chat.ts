@@ -1375,7 +1375,9 @@ function getContextualNextStepQuestion(message: string, isTurkish: boolean): str
 function ensureContextualNextStep(answer: string, message: string, isTurkish: boolean): string {
   const headingPattern = /(?:^|\n)\s*(?:#{1,3}\s*)?(?:\*\*)?(?:Next Step|Sonraki Adım)(?:\*\*)?\s*(?:🧭)?\s*(?:→|:)?\s*([\s\S]*?)(?=\n\s*(?:#{1,3}\s+|\*\*(?:Next Step|Sonraki Adım)\b)|$)/i
   const match = answer.match(headingPattern)
-  if (match && match[1].replace(/\s/g, '').length > 8) return answer
+  const existingQuestion = match?.[1]?.trim() ?? ''
+  const isEnglishFollowUp = /\b(would you|could you|do you want|if you would like|let me know|shall i)\b/i.test(existingQuestion)
+  if (match && existingQuestion.replace(/\s/g, '').length > 8 && !(isTurkish && isEnglishFollowUp)) return answer
   const question = getContextualNextStepQuestion(message, isTurkish)
   const cleanAnswer = match ? answer.replace(match[0], '').trim() : answer.trim()
   const heading = isTurkish ? 'Sonraki Adım' : 'Next Step'
@@ -1878,7 +1880,7 @@ function localizeGeminiSectionHeadings(answer: string, isTurkish: boolean): stri
 
 function isTurkishMessage(message: string): boolean {
   const turkishChars = /[çğıöşüÇĞİÖŞÜ]/
-  const turkishWords = /\b(bir|ve|için|nedir|nasıl|mı|mi|mu|mü|bu|şu|ile|merhaba|selam|napıyosun|napıyon|araştır|araştırın|araştırır|grubunu|hakkında|karşılaştır|öner|açıkla|bul|incele|değerlendir)\b/i
+  const turkishWords = /\b(bir|ve|için|nedir|nasıl|mı|mi|mu|mü|bu|şu|ile|merhaba|selam|napıyosun|napıyon|araştır|araştırın|araştırır|grubunu|hakkında|karşılaştır|öner|açıkla|bul|incele|değerlendir|hava|durumu|yağmur|yagmur|sıcaklık|sicaklik|yağış|yagis|bugün|yarın)\b/i
 
   return turkishChars.test(message) || turkishWords.test(message)
 }
