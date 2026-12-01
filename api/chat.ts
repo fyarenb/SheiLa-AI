@@ -1980,15 +1980,46 @@ async function getLiveWeather(message: string, history: ChatHistoryItem[], timez
   const trLabels: Record<number, string> = {0:'Açık',1:'Çoğunlukla açık',2:'Parçalı bulutlu',3:'Kapalı',45:'Sisli',48:'Yoğun sisli',51:'Hafif çisenti',53:'Çisenti',55:'Kuvvetli çisenti',61:'Hafif yağmurlu',63:'Yağmurlu',65:'Kuvvetli yağmurlu',71:'Hafif karlı',73:'Karlı',75:'Kuvvetli karlı',80:'Sağanak yağışlı',81:'Sağanak yağışlı',82:'Kuvvetli sağanak',95:'Gök gürültülü fırtına',96:'Dolu ihtimalli fırtına',99:'Kuvvetli dolulu fırtına'}
   const weatherDateLabel = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'long', timeZone: place.timezone || timezone }).format(new Date(targetDate + 'T12:00:00Z'))
   if (index >= 0 && daily) {
-    return [
-      `📍 Konum: ${place.name}, ${place.country || ''}`,
-      `📅 Tarih: ${weatherDateLabel}`,
-      `🌤️ Hava durumu: ${trLabels[daily.weather_code[index]] || 'Değişken hava koşulları'}`,
-      `🌡️ Sıcaklık: En düşük ${daily.temperature_2m_min[index]}°C, en yüksek ${daily.temperature_2m_max[index]}°C`,
-      `🌧️ Yağış ihtimali: %${daily.precipitation_probability_max[index]}`,
-      `💨 Rüzgâr: En yüksek ${daily.wind_speed_10m_max[index]} km/sa`,
-      'Bu değerler tahmindir; gerçekleşen hava koşulları değişebilir.',
-    ].join('\n')
+    const isTurkish = isTurkishMessage(message)
+    const min = daily.temperature_2m_min[index]
+    const max = daily.temperature_2m_max[index]
+    const rain = daily.precipitation_probability_max[index]
+    const wind = daily.wind_speed_10m_max[index]
+    const conditionText = trLabels[daily.weather_code[index]] || 'Değişken hava koşulları'
+    const conditionEnglish = labels[daily.weather_code[index]] || 'Variable conditions'
+    const summary = isTurkish
+      ? rain >= 70
+        ? `\n\nİstanbul'da bugün ${conditionText.toLocaleLowerCase('tr-TR')} bir hava bekleniyor. Yağış ihtimali yüksek; dışarı çıkarken şemsiye almanı öneririm.`
+        : rain >= 35
+          ? `\n\nİstanbul'da bugün ${conditionText.toLocaleLowerCase('tr-TR')} bir hava bekleniyor. Gün içinde yağış görülebilir; dışarı çıkmadan önce tahmini kontrol etmekte fayda var.`
+          : `\n\nİstanbul'da bugün ${conditionText.toLocaleLowerCase('tr-TR')} bir hava bekleniyor. Yağış ihtimali düşük görünüyor.`
+      : rain >= 70
+        ? `\n\nExpect ${conditionEnglish.toLocaleLowerCase('en-US')} conditions in ${place.name} today. Rain is likely, so taking an umbrella is recommended.`
+        : rain >= 35
+          ? `\n\nExpect ${conditionEnglish.toLocaleLowerCase('en-US')} conditions in ${place.name} today. Some rain is possible, so check the forecast before heading out.`
+          : `\n\nExpect ${conditionEnglish.toLocaleLowerCase('en-US')} conditions in ${place.name} today, with a low chance of rain.`
+    const details = isTurkish
+      ? [
+          `- 📍 **Konum:** ${place.name}, ${place.country || ''}`,
+          `- 📅 **Tarih:** ${weatherDateLabel}`,
+          `- 🌤️ **Hava durumu:** ${conditionText}`,
+          `- 🌡️ **Sıcaklık:** En düşük ${min}°C, en yüksek ${max}°C`,
+          `- 🌧️ **Yağış ihtimali:** %${rain}`,
+          `- 💨 **Rüzgâr:** En yüksek ${wind} km/sa`,
+        ]
+      : [
+          `- 📍 **Location:** ${place.name}, ${place.country || ''}`,
+          `- 📅 **Date:** ${weatherDateLabel}`,
+          `- 🌤️ **Conditions:** ${conditionEnglish}`,
+          `- 🌡️ **Temperature:** Low ${min}°C, high ${max}°C`,
+          `- 🌧️ **Chance of rain:** ${rain}%`,
+          `- 💨 **Wind:** Maximum ${wind} km/h`,
+        ]
+    const title = isTurkish ? `## ${place.name}'de hava durumu` : `## Weather in ${place.name}`
+    const note = isTurkish
+      ? '_Bu değerler tahmindir; gerçekleşen hava koşulları değişebilir._'
+      : '_This is a forecast; actual conditions may vary._'
+    return [title, summary, '', ...details, '', note].join('\n')
   }
   if (data.current) {
     return [
@@ -1999,7 +2030,7 @@ async function getLiveWeather(message: string, history: ChatHistoryItem[], timez
       `🌧️ Yağış: ${data.current.precipitation} mm`,
       `💨 Rüzgâr: ${data.current.wind_speed_10m} km/sa`,
       `İstenen ${targetDate} tarihi 16 günlük tahmin aralığının dışında; bu nedenle o tarih için tahmin verilemiyor.`,
-    ].join('\\n')
+    ].join('\n')
   }
   return null
 }
