@@ -2286,7 +2286,7 @@ Do not invent facts, citations, or unsupported conclusions. Do not create a Sour
 
       if (streamedByGemini) {
         console.error('SheiLa Gemini stream stopped after partial output; skipping fallback to avoid mixing responses.')
-        if (!isGreetingMessage(message) && sources.length > 0) {
+        if (!isGreetingMessage(message) && !isWeatherRequest && sources.length > 0) {
           res.write(
             `\\n\\n### Sources\\n\\n${sources
               .map((source) => `${source.id}. [${source.title}](${source.url})`)
@@ -2504,6 +2504,13 @@ if (!groqText.trim()) {
       // Gemini-only: link the Turkish AURA group's name and ensure its follow-up heading has an emoji.
       answerText = linkAuraMusicMentionsForGemini(answerText, message)
       answerText = ensureGeminiNextStepEmoji(answerText, isTurkishMessage(message))
+    }
+
+    // Weather output is rendered deterministically after either provider responds.
+    // This guarantees the verified Open-Meteo fields and emoji labels are identical
+    // whether Gemini or Groq handled the request.
+    if (isWeatherRequest && weatherContext) {
+      answerText = weatherContext
     }
 
     // Always provide a relevant, clickable follow-up question after substantive answers.
