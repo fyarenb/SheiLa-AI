@@ -1963,7 +1963,7 @@ async function getLiveWeather(message: string, history: ChatHistoryItem[], timez
     latitude: String(place.latitude),
     longitude: String(place.longitude),
     current: 'temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m',
-    daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max',
     timezone: place.timezone || timezone || 'Europe/Istanbul',
     forecast_days: '16',
   })
@@ -1971,7 +1971,7 @@ async function getLiveWeather(message: string, history: ChatHistoryItem[], timez
   if (!weatherResponse.ok) throw new Error('Weather forecast request failed')
   const data = await weatherResponse.json() as {
     current?: { time: string; temperature_2m: number; apparent_temperature: number; relative_humidity_2m: number; precipitation: number; weather_code: number; wind_speed_10m: number }
-    daily?: { time: string[]; weather_code: number[]; temperature_2m_max: number[]; temperature_2m_min: number[]; precipitation_probability_max: number[] }
+    daily?: { time: string[]; weather_code: number[]; temperature_2m_max: number[]; temperature_2m_min: number[]; precipitation_probability_max: number[]; wind_speed_10m_max: number[] }
   }
   const daily = data.daily
   const index = daily?.time?.indexOf(targetDate) ?? -1
@@ -1986,9 +1986,9 @@ async function getLiveWeather(message: string, history: ChatHistoryItem[], timez
       `🌤️ Hava durumu: ${trLabels[daily.weather_code[index]] || 'Değişken hava koşulları'}`,
       `🌡️ Sıcaklık: En düşük ${daily.temperature_2m_min[index]}°C, en yüksek ${daily.temperature_2m_max[index]}°C`,
       `🌧️ Yağış ihtimali: %${daily.precipitation_probability_max[index]}`,
-      '💨 Rüzgâr: Günlük rüzgâr verisi alınmadı.',
+      `💨 Rüzgâr: En yüksek ${daily.wind_speed_10m_max[index]} km/sa`,
       'Bu değerler tahmindir; gerçekleşen hava koşulları değişebilir.',
-    ].join('\\n')
+    ].join('\n')
   }
   if (data.current) {
     return [
@@ -2522,7 +2522,7 @@ if (!groqText.trim()) {
 
     
 
-       if (!isGreetingMessage(message) && sources.length > 0) {
+       if (!isGreetingMessage(message) && !isWeatherRequest && sources.length > 0) {
       res.write(
         `\n\n### Sources\n\n${sources
           .map(
