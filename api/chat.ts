@@ -1989,7 +1989,7 @@ async function getLiveWeather(message: string, history: ChatHistoryItem[], timez
     const conditionEnglish = labels[daily.weather_code[index]] || 'Variable conditions'
     const summary = isTurkish
       ? rain >= 70
-        ? `\n\nİstanbul'da bugün ${conditionText.toLocaleLowerCase('tr-TR')} bir hava bekleniyor. Yağış ihtimali yüksek; dışarı çıkarken şemsiye almanı öneririm.`
+        ? `\n\n${place.name}'de bugün ${conditionText.toLocaleLowerCase('tr-TR')} bir hava bekleniyor. Yağış ihtimali yüksek; dışarı çıkarken şemsiye almanı öneririm.`
         : rain >= 35
           ? `\n\nİstanbul'da bugün ${conditionText.toLocaleLowerCase('tr-TR')} bir hava bekleniyor. Gün içinde yağış görülebilir; dışarı çıkmadan önce tahmini kontrol etmekte fayda var.`
           : `\n\nİstanbul'da bugün ${conditionText.toLocaleLowerCase('tr-TR')} bir hava bekleniyor. Yağış ihtimali düşük görünüyor.`
