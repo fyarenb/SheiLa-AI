@@ -2016,7 +2016,7 @@ async function getLiveWeather(message: string, history: ChatHistoryItem[], timez
           `- 🌧️ **Chance of rain:** ${rain}%`,
           `- 💨 **Wind:** Maximum ${wind} km/h`,
         ]
-    const title = isTurkish ? `## ${place.name}'de hava durumu` : `## Weather in ${place.name}`
+    const title = isTurkish ? `## ${turkishPlacePhrase} hava durumu` : `## Weather in ${place.name}`
     const note = isTurkish
       ? '_Bu değerler tahmindir; gerçekleşen hava koşulları değişebilir._'
       : '_This is a forecast; actual conditions may vary._'
