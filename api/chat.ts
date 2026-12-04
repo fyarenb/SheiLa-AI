@@ -792,6 +792,31 @@ function isMusicGroupResearchRequest(message: string): boolean {
   return refersToAura && musicTerms.some((term) => normalized.includes(term))
 }
 
+function isGroqAuraIdentityRequest(message: string): boolean {
+  const normalized = normalizeSearchText(message)
+  return /\baura\b/.test(normalized) &&
+    /\b(kimdir|nedir|hakkinda|who|what|about|uyeleri|grubu|grup)\b/.test(normalized)
+}
+
+function normalizeGroqNextStep(answer: string, message: string): string {
+  const isTurkish = isTurkishGroqRequest(message)
+  const headingPattern = /(?:^|\n)\s*(?:#{1,3}\s*)?(?:\*\*)?(?:Next Step|Sonraki Adım)(?:\*\*)?[^\n]*\n[\s\S]*?(?=\n\s*(?:#{1,3}\s+|\*\*(?:Next Step|Sonraki Adım)\b)|$)/gi
+  const withoutNextSteps = answer
+    .replace(/\\n/g, '\n')
+    .replace(headingPattern, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  const question = isGroqAuraIdentityRequest(message)
+    ? (isTurkish
+      ? "İstersen AURA'nın üyelerini ve yayımladığı müzik çalışmalarını kaynaklarıyla daha ayrıntılı inceleyeyim mi?"
+      : "Would you like me to look more closely at AURA's members and music releases?")
+    : (isTurkish
+      ? 'İstersen bu konuyu daha ayrıntılı araştırıp önemli ayrıntıları kaynaklarıyla açıklayayım mı?'
+      : 'Would you like me to research this further and explain the key details with sources?')
+  return withoutNextSteps + (withoutNextSteps ? '\n\n' : '') +
+    (isTurkish ? '## Sonraki Adım 🧭\n\n' : '## Next Step 🧭\n\n') + question
+}
+
 function isGroqSimpleGreeting(message: string): boolean {
   const compact = normalizeGreetingText(message).replace(/\s/g, '')
   return new Set(['merhaba', 'naber', 'nasilsin']).has(compact)
@@ -2192,7 +2217,7 @@ ${weatherContext || 'No live weather lookup was used.'}
 
 AVAILABLE WEB SOURCES:
 
-${searchContext}
+${groqSearchContext}
 
 TASK:
 
@@ -2351,6 +2376,44 @@ Do not invent facts, citations, or unsupported conclusions. Do not create a Sour
       try {
   
   const isGroqGreeting = isGroqSimpleGreeting(message)
+  let groqSearchContext = searchContext
+  let groqSources = sources
+
+  // Groq-only targeted retrieval for ambiguous AURA identity questions.
+  // Gemini continues to use the original shared search results unchanged.
+  if (isGroqAuraIdentityRequest(message)) {
+    const auraPlans: TavilySearchPlanItem[] = [
+      { query: 'AURA Türkiye müzik grubu üyeleri resmi kaynak', topic: 'general' },
+      { query: '"AURA" Türk kız grubu müzik üyeleri şarkıları', topic: 'general' },
+      { query: 'AURA4WORLD AURA music group members releases', topic: 'general' },
+    ]
+    const auraSearches = await Promise.allSettled(
+      auraPlans.map((plan) => runTavilySearch(plan, process.env.TAVILY_API_KEY!)),
+    )
+    const successfulAuraSearches = auraSearches.flatMap((result, index) =>
+      result.status === 'fulfilled'
+        ? [{ plan: auraPlans[index], data: result.value }]
+        : [],
+    )
+    if (successfulAuraSearches.length > 0) {
+      const auraResults = mergeSearchResults(successfulAuraSearches)
+      const groupResults = (auraResults.results ?? []).filter((result) => {
+        const evidence = [result.title, result.url, result.content].filter(Boolean).join(' ').toLocaleLowerCase('tr-TR')
+        const dictionaryLike = /dictionary|sözlük|meaning of aura|aura meaning|definition/.test(evidence)
+        const musicEvidence = /music|müzik|muzik|group|grup|band|artist|sanatçı|sanatci|member|üye|uye|song|şarkı|sarki|album|albüm|aura4world|youtube/.test(evidence)
+        return musicEvidence && !dictionaryLike
+      })
+      if (groupResults.length > 0) {
+        const groqResearch = { results: groupResults.slice(0, 5) }
+        groqSearchContext = formatSearchResults(groqResearch)
+        groqSources = getSources(groqResearch)
+        console.log(\`SheiLa Groq: AURA music-group search focused (\${groupResults.length} relevant results)\`)
+      } else {
+        console.warn('SheiLa Groq: targeted AURA search returned no clearly relevant music-group sources; keeping original sources')
+      }
+    }
+  }
+
   const groqPrompt = isGroqGreeting
     ? [
         'CONVERSATION HISTORY:',
@@ -2376,7 +2439,7 @@ Do not invent facts, citations, or unsupported conclusions. Do not create a Sour
         weatherContext || 'No live weather lookup was used.',
         '',
         'AVAILABLE WEB SOURCES:',
-        searchContext,
+        groqSearchContext,
         '',
         'TASK:',
         'Answer as an evidence-based research brief. A short factual question such as Manifest kimdir is still a research question and must receive all five sections.',
@@ -2514,6 +2577,8 @@ if (!groqText.trim()) {
   throw new Error('Groq returned an empty response after cleanup')
 }
 
+        groqText = normalizeGroqNextStep(groqText, message)
+        sources = groqSources
         usedModel = 'groq/openai/gpt-oss-120b'
         lastError = null
 
