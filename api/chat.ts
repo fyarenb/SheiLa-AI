@@ -2217,7 +2217,7 @@ ${weatherContext || 'No live weather lookup was used.'}
 
 AVAILABLE WEB SOURCES:
 
-${groqSearchContext}
+${searchContext}
 
 TASK:
 
