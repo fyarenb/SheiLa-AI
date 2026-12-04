@@ -784,19 +784,14 @@ function normalizeSearchText(value: string): string {
 
 function isMusicGroupResearchRequest(message: string): boolean {
   const normalized = normalizeSearchText(message)
-  const refersToAura = normalized.includes('aura')
+  const refersToAura = /\\baura\\b/.test(normalized)
   const musicTerms = [
-    'grup',
-    'grub',
-    'muzik',
-    'sarki',
-    'album',
-    'konser',
-    'uye',
-    'sanatci',
-    'kiz grubu',
+    'grup', 'grub', 'muzik', 'sarki', 'album', 'konser', 'uye',
+    'sanatci', 'kiz grubu', 'kimdir', 'who is', 'tell me about',
   ]
 
+  // In the Turkish research context, a direct "AURA kimdir?" identity query
+  // should prioritize the currently active Turkish music group, not the dictionary meaning.
   return refersToAura && musicTerms.some((term) => normalized.includes(term))
 }
 
@@ -1191,6 +1186,24 @@ async function searchWeb(query: string, requesterCountry: RequesterCountry | nul
   return mergeSearchResults(successful)
 }
 
+function filterAuraMusicGroupResults(data: TavilyResponse): TavilyResponse {
+  const results = data.results ?? []
+  const excluded = /\\b(aura nedir|aura ne demek|aura kelime|aura sozluk|dinle celisir|spiritual aura|human aura)\\b/i
+  const musicSignals = /\\b(music|musical|band|girl group|pop group|single|album|song|track|concert|members|member|singer|artist|muzik|kiz grubu|grup|sarki|album|konser|uye|seventh door|onerpm|aura4world)\\b/i
+  const filtered = results.filter((result) => {
+    const title = result.title ?? ''
+    const content = (result.content ?? '').slice(0, 1800)
+    const url = result.url ?? ''
+    if (excluded.test(title)) return false
+    return /aura4world|onerpm|kprofiles|trpop|bubilet/i.test(url) ||
+      ( /aura/i.test(title) && musicSignals.test(title + ' ' + content) )
+  })
+
+  return { ...data, results: filtered.length ? filtered : results.filter((result) =>
+    !excluded.test(result.title ?? '') && musicSignals.test((result.title ?? '') + ' ' + (result.content ?? '').slice(0, 1200)),
+  ) }
+}
+
 function formatSearchResults(data: TavilyResponse): string {
   const results = data.results ?? []
 
@@ -1305,6 +1318,22 @@ function enforceResearchFormatting(answer: string, isTurkish: boolean, isGroq: b
   }
 
   return lines.join('\n').replace(/\n{3,}/g, '\n\n')
+}
+
+function normalizeGroqTurkishSections(answer: string, isTurkish: boolean): string {
+  if (!isTurkish) return answer
+  const sections = [
+    { pattern: /^(?:#{1,3}\\s*)?(?:\\*\\*)?(?:Executive Summary|Özet)(?:\\*\\*)?\\s*[\\p{Extended_Pictographic}\\uFE0F\\u200D\\s]*$/iu, heading: '## Özet 🌐' },
+    { pattern: /^(?:#{1,3}\\s*)?(?:\\*\\*)?(?:Key Findings|Önemli Bulgular)(?:\\*\\*)?\\s*[\\p{Extended_Pictographic}\\uFE0F\\u200D\\s]*$/iu, heading: '## Önemli Bulgular 🔎' },
+    { pattern: /^(?:#{1,3}\\s*)?(?:\\*\\*)?(?:Analysis|Analiz)(?:\\*\\*)?\\s*[\\p{Extended_Pictographic}\\uFE0F\\u200D\\s]*$/iu, heading: '## Analiz 🧪' },
+    { pattern: /^(?:#{1,3}\\s*)?(?:\\*\\*)?(?:Bottom Line|Sonuç)(?:\\*\\*)?\\s*[\\p{Extended_Pictographic}\\uFE0F\\u200D\\s]*$/iu, heading: '## Sonuç 🎯' },
+    { pattern: /^(?:#{1,3}\\s*)?(?:\\*\\*)?(?:Next Step|Sonraki Adım)(?:\\*\\*)?\\s*[\\p{Extended_Pictographic}\\uFE0F\\u200D\\s]*$/iu, heading: '## Sonraki Adım 🧭' },
+  ]
+  return answer.split('\\n').map((line) => {
+    const clean = line.trim()
+    const section = sections.find((item) => item.pattern.test(clean))
+    return section ? section.heading : line
+  }).join('\\n')
 }
 
 function linkAuraMusicMentions(answer: string, message: string): string {
@@ -2137,9 +2166,12 @@ export default async function handler(
         const searchQuery = conversationContext
           ? `Conversation context:\n${conversationContext}\n\nCurrent user message: ${message}`
           : message
-        const search = await searchWeb(searchQuery, requesterCountry)
+        let search = await searchWeb(searchQuery, requesterCountry)
+        if (isMusicGroupResearchRequest(message)) {
+          search = filterAuraMusicGroupResults(search)
+        }
         console.log(
-          `SheiLa search strategy: ${isOrganizationResearchRequest(message) ? 'named-organization multi-angle' : 'standard'}`,
+          `SheiLa search strategy: ${isMusicGroupResearchRequest(message) ? 'Turkish AURA music-group focused' : isOrganizationResearchRequest(message) ? 'named-organization multi-angle' : 'standard'}`,
         )
 
         console.log(
@@ -2392,6 +2424,8 @@ Do not invent facts, citations, or unsupported conclusions. Do not create a Sour
         '',
         'TASK:',
         'Answer as an evidence-based research brief. A short factual question such as Manifest kimdir is still a research question and must receive all five sections.',
+        'For a Turkish query asking "AURA kimdir?" or about AURA, treat AURA as the Turkish music group under Seventh Door Entertainment when the supplied evidence supports that match. Do not explain the dictionary, spiritual, or general meaning of the word aura unless the user explicitly asks for its meaning.',
+        'Do not infer or invent a person biography, member background, or unrelated research direction. Keep the answer focused on the entity the user asked about.',
         'Use all five sections in this exact order, translated into the user language: Executive Summary, Key Findings, Analysis, Bottom Line, Next Step.',
         'For Turkish, use exactly: Özet, Önemli Bulgular, Analiz, Sonuç, Sonraki Adım.',
         'Under Key Findings, provide up to three distinct evidence-supported findings. Do not number them. Give each finding its own separate paragraph with a concise, title-case heading in bold followed by a colon, then the explanation in regular text (example: **Kuruluş ve Üyeler:** ...). Capitalize all significant words in the heading. Never use a dash instead of the colon. If sources support three findings, include all three; do not invent unsupported findings.',
@@ -2415,7 +2449,7 @@ Do not invent facts, citations, or unsupported conclusions. Do not create a Sour
         ? 'The original user request is in Turkish. Write every sentence, explanation, bullet, heading, and follow-up question in fluent Turkish. Translate information from English sources into Turkish. Use exactly these research headings when needed: Özet, Önemli Bulgular, Analiz, Sonuç, Sonraki Adım. Keep only proper names, official names, and original work titles in their original language.'
         : 'Determine the response language from the original user message only. Ignore the language of web results and source titles. Write all narrative text, headings, bullets, and follow-up questions in that same language. Keep proper names and official titles in their original form.'}\n\n${isGroqSimpleGreeting(message)
         ? "You are SheiLa AI. Reply to greetings briefly and naturally in the user's language. Do not add research sections."
-        : "You are SheiLa AI, a professional research analyst. For every non-greeting question, including short factual questions, provide all five sections: Executive Summary, Key Findings, Analysis, Bottom Line, and Next Step, translated into the user's language. Use only supplied sources for facts, cite them, bold important names and key facts, and never omit sections just because the question is short. When writing Turkish, follow Turkish spelling, grammar, capitalization, suffix, and punctuation rules; proofread the entire answer. The final Next Step / Sonraki Adım must be one concise, directly relevant question phrased as an offer to help, never a declarative report-style recommendation. Do not introduce unrelated people or topics."}`,
+        : "You are SheiLa AI, a professional research analyst. For every non-greeting question, including short factual questions, provide all five sections: Executive Summary, Key Findings, Analysis, Bottom Line, and Next Step, translated into the user's language. Use only supplied sources for facts, cite them, bold important names and key facts, and never omit sections just because the question is short. When writing Turkish, follow Turkish spelling, grammar, capitalization, suffix, and punctuation rules; proofread the entire answer. The final Next Step / Sonraki Adım must be one concise, directly relevant question phrased as an offer to help, never a declarative report-style recommendation. Do not introduce unrelated people or topics. In Turkish, use standard Turkish orthography and punctuation. Avoid title case in Turkish headings and ordinary prose. Do not decorate the final follow-up question with emojis; the section heading may have only one compass emoji."}`,
     },
     {
       role: 'user',
@@ -2591,6 +2625,12 @@ if (!groqText.trim()) {
     // whether Gemini or Groq handled the request.
     if (isWeatherRequest && weatherContext) {
       answerText = weatherContext
+    }
+
+    // Normalize Groq section labels and replace the model-written follow-up with one clean,
+    // deterministic, topic-relevant question. The follow-up heading carries one emoji only.
+    if (usedModel === 'groq/openai/gpt-oss-120b') {
+      answerText = normalizeGroqTurkishSections(answerText, isTurkishGroqRequest(message))
     }
 
     // Always provide a relevant, clickable follow-up question after substantive answers.
