@@ -1033,7 +1033,7 @@ html, body {
 }
 
 .loading-text {
-  color: var(--sheila-muted);
+  color: var(--sheila-blue);
   font-size: 11px;
   line-height: 1;
   font-weight: 700;
