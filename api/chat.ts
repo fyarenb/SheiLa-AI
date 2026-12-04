@@ -2278,7 +2278,7 @@ Do not invent facts, citations, or unsupported conclusions. Do not create a Sour
               : isMedium
                 ? "You are SheiLa AI, a knowledgeable research assistant. Give moderately detailed, practical explanations in the user's language. Use supplied sources and cite factual claims as [Source N]. Include useful distinctions, examples, or steps when relevant. Do not force a full research report."
                 : SYSTEM_PROMPT}`,
-            maxOutputTokens: isSimple ? 900 : isMedium ? 1400 : 2200,
+            maxOutputTokens: isSimple ? 1800 : isMedium ? 3000 : 5000,
             thinkingConfig: {
               thinkingLevel: ThinkingLevel.LOW,
             },
@@ -2286,10 +2286,27 @@ Do not invent facts, citations, or unsupported conclusions. Do not create a Sour
         })
 
         let text = ''
+        let geminiFinishReason = ''
         for await (const chunk of geminiStream) {
           text += chunk.text ?? ''
+          const finishReason = chunk.candidates?.[0]?.finishReason
+          if (finishReason) geminiFinishReason = String(finishReason)
         }
         if (!text.trim()) throw new Error('Gemini returned an empty streamed response')
+        if (/MAX_TOKENS|LENGTH/i.test(geminiFinishReason)) {
+          console.warn('SheiLa Gemini: output limit reached; requesting continuation')
+          const continuation = await ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: `${researchPrompt}\n\nPREVIOUS PARTIAL ANSWER (continue this, do not repeat it):\n${text}\n\nContinue exactly where the answer stopped. Complete the unfinished sentence, list item, and all remaining required sections. Preserve the same language, facts, citations, and formatting. Do not restart or summarize.`,
+            config: {
+              systemInstruction: `${geminiLanguageInstruction}\n\nContinue the previous answer without repeating it. Finish all incomplete sentences and sections.`,
+              maxOutputTokens: 4000,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            },
+          })
+          const continuationText = continuation.text ?? ''
+          if (continuationText.trim()) text += `\n${continuationText.trim()}`
+        }
         return text
       })()
 
@@ -2393,18 +2410,37 @@ Do not invent facts, citations, or unsupported conclusions. Do not create a Sour
       content: `${groqPrompt}\n\nFINAL LANGUAGE CHECK: The language of the original user message—not the language of the web results—controls the language of the entire answer. Keep the wording concise and remove redundant phrases that add no information.`,
     },
   ],
-  max_completion_tokens: isGroqSimpleGreeting(message) ? 500 : 2600,
+  max_completion_tokens: isGroqSimpleGreeting(message) ? 1000 : 5000,
   reasoning_effort: 'low',
   stream: true,
 })
 
         let groqText = ''
+        let groqFinishReason = ''
         for await (const chunk of groqStream) {
-          const chunkText = chunk.choices[0]?.delta?.content ?? ''
+          const choice = chunk.choices[0]
+          const chunkText = choice?.delta?.content ?? ''
+          if (choice?.finish_reason) groqFinishReason = String(choice.finish_reason)
           if (!chunkText) continue
 
           groqText += chunkText
           streamedByGroq = true
+        }
+        if (/length|max_tokens/i.test(groqFinishReason)) {
+          console.warn('SheiLa Groq: output limit reached; requesting continuation')
+          const continuation = await groq.chat.completions.create({
+            model: 'openai/gpt-oss-120b',
+            messages: [
+              { role: 'system', content: `${languageInstruction} Continue the previous answer in the same language. Do not repeat anything already written. Complete unfinished sentences, lists, and required sections. Preserve factual accuracy and citation markers.` },
+              { role: 'user', content: `Original question:\n${message}\n\nAvailable sources:\n${searchContext}\n\nPartial answer to continue:\n${groqText}\n\nContinue exactly from the cutoff and finish the answer.` },
+            ],
+            max_completion_tokens: 4000,
+            reasoning_effort: 'low',
+          })
+          const continuationText = continuation.choices[0]?.message?.content
+          if (typeof continuationText === 'string' && continuationText.trim()) {
+            groqText += `\n${continuationText.trim()}`
+          }
         }
 
        if (!groqText) {
@@ -2437,7 +2473,7 @@ Do not invent facts, citations, or unsupported conclusions. Do not create a Sour
                   content: 'Original user request (language reference):\n' + message + '\n\nDraft answer to localize without changing its facts:\n' + groqText,
                 },
               ],
-              max_completion_tokens: 2600,
+              max_completion_tokens: 5000,
               reasoning_effort: 'low',
             })
             const localizedText = localizedResponse.choices[0]?.message?.content
