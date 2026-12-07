@@ -219,7 +219,7 @@ function renderSheilaContent(
         return `[${number}](${source.url})`
       })
       .filter(Boolean)
-      .join(' ')
+      .join(isGroqResponse ? ', ' : ' ')
   },
 )
   
