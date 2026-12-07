@@ -1696,6 +1696,23 @@ function formatGroqAnswer(
   return formatted
 }
 
+function correctGroqAuraNameOrigin(answer: string, message: string): string {
+  if (!isGroqAuraIdentityRequest(message)) return answer
+
+  const paragraphs = answer.split(/\n\s*\n/)
+  const incorrectAuraOrigin = /A\s*[-–]\s*S\s*[-–]\s*M\s*[-–]\s*E|üyelerin isimlerinin ilk harfleri|members' first initials/i
+  const paragraphIndex = paragraphs.findIndex((paragraph) =>
+    /kavram ve marka kimliği/i.test(paragraph) && incorrectAuraOrigin.test(paragraph),
+  )
+
+  if (paragraphIndex >= 0) {
+    paragraphs[paragraphIndex] =
+      '**Kavram ve Marka Kimliği:** AURA adı, üyelerin ilk adlarından alınan harflerle oluşturulmuştur: **Aslı**’dan **A**, **Suzy**’den **U**, **Meri**’den **R** ve **Esra**’dan **A**. Yani isim **A-U-R-A** harflerinden oluşur.'
+  }
+
+  return paragraphs.join('\n\n')
+}
+
 function linkManifestOfficialWebsite(answer: string, message: string): string {
   if (!isManifestIdentityRequest(message)) return answer
 
@@ -2449,6 +2466,7 @@ Do not invent facts, citations, or unsupported conclusions. Do not create a Sour
         'Bold important names, member names, organizations, dates, years, titles, and key facts.',
         'When identifying Manifest, make the first mention of Manifest a link to its official Turkish website (https://manifestgirlband.com/tr/). Do not print the raw URL and do not add labels such as “Resmi sitesi” or “Resmi web sitesi”; the linked name is sufficient.',
         'Cite factual claims with matching [Source N] markers. Do not write publisher names or labels such as Source 1 or Source 2 in prose. Verified sources are appended separately by the application.',
+        'AURA NAME ORIGIN — for the Turkish girl group AURA, the name is formed from the first letters of the members’ first names: Aslı = A, Suzy = U, Meri = R, Esra = A. Never claim the initials are A-S-M-E or derive the name from surnames. Use this exact mapping whenever explaining the name.'
         'Include useful content under every section. Do not omit sections because the question is short. State evidence limitations in the relevant section.',
         'Keep the response relevant, concise, and free of generic filler.',
       ].join('\n')
@@ -2630,6 +2648,7 @@ if (!groqText.trim()) {
 
     if (usedModel === 'groq/openai/gpt-oss-120b') {
       answerText = formatGroqAnswer(answerText, sources, message)
+      answerText = correctGroqAuraNameOrigin(answerText, message)
       answerText = linkManifestOfficialWebsite(answerText, message)
       // Preserve the existing Groq-only presentation behavior.
       answerText = linkAuraMusicMentions(answerText, message)
