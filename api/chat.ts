@@ -1408,28 +1408,43 @@ function ensureContextualNextStep(answer: string, message: string, isTurkish: bo
   const heading = isTurkish ? 'Sonraki Adım' : 'Next Step'
   return cleanAnswer + (cleanAnswer ? '\n\n' : '') + '## ' + heading + ' 🧭\n\n' + question
 }
-function ensureGeminiNextStepEmoji(answer: string, isTurkish: boolean): string {
-  const expectedHeading = isTurkish ? 'Sonraki Adım' : 'Next Step'
+function ensureGeminiSectionEmojis(answer: string, isTurkish: boolean): string {
+  const sections = [
+    { english: 'Executive Summary', turkish: 'Özet', emoji: '🌐' },
+    { english: 'Key Findings', turkish: 'Önemli Bulgular', emoji: '🔎' },
+    { english: 'Analysis', turkish: 'Analiz', emoji: '🧪' },
+    { english: 'Bottom Line', turkish: 'Sonuç', emoji: '🎯' },
+    { english: 'Next Step', turkish: 'Sonraki Adım', emoji: '🧭' },
+  ]
 
   return answer
     .split('\n')
     .map((line) => {
       const indentation = line.match(/^\s{0,3}/)?.[0] ?? ''
-      const heading = line
+      const markdownLevel = line.match(/^\s{0,3}(#{1,6})/)?.[1] ?? '##'
+      const rawHeading = line
         .trim()
         .replace(/^#{1,6}\s*/, '')
         .replace(/^\*\*(.*?)\*\*$/, '$1')
-        .replace(/[：:]$/, '')
-        .replace(/\s*🧭\s*$/u, '')
         .trim()
+      const headingWithoutEmoji = rawHeading
+        .replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF\uFE0F\u200D]/gu, '')
+        .replace(/[：:]$/, '')
+        .trim()
+      const section = sections.find((item) =>
+        [item.english, item.turkish].some(
+          (name) => name.toLocaleLowerCase('tr-TR') === headingWithoutEmoji.toLocaleLowerCase('tr-TR'),
+        ),
+      )
 
-      return heading.toLocaleLowerCase('tr-TR') === expectedHeading.toLocaleLowerCase('tr-TR')
-        ? indentation + '## ' + expectedHeading + ' 🧭'
-        : line
+      if (!section) return line
+      if (/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/u.test(rawHeading)) return line
+
+      const heading = isTurkish ? section.turkish : section.english
+      return indentation + markdownLevel + ' ' + heading + ' ' + section.emoji
     })
     .join('\n')
 }
-
 function getSources(data: TavilyResponse) {
   const seenDomains = new Set<string>()
 
@@ -2655,7 +2670,7 @@ if (!groqText.trim()) {
     } else if (usedModel === 'gemini-4-hydrogen') {
       // Gemini-only: link the Turkish AURA group's name and ensure its follow-up heading has an emoji.
       answerText = linkAuraMusicMentionsForGemini(answerText, message)
-      answerText = ensureGeminiNextStepEmoji(answerText, isTurkishMessage(message))
+      answerText = ensureGeminiSectionEmojis(answerText, isTurkishMessage(message))
     }
 
     // Weather output is rendered deterministically after either provider responds.
