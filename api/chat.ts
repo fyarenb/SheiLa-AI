@@ -792,6 +792,31 @@ function isMusicGroupResearchRequest(message: string): boolean {
   return refersToAura && musicTerms.some((term) => normalized.includes(term))
 }
 
+function isGroqAuraIdentityRequest(message: string): boolean {
+  const normalized = normalizeSearchText(message)
+  return /\baura\b/.test(normalized) &&
+    /\b(kimdir|nedir|hakkinda|who|what|about|uyeleri|grubu|grup)\b/.test(normalized)
+}
+
+function normalizeGroqNextStep(answer: string, message: string): string {
+  const isTurkish = isTurkishGroqRequest(message)
+  const headingPattern = /(?:^|\n)\s*(?:#{1,3}\s*)?(?:\*\*)?(?:Next Step|Sonraki Adım)(?:\*\*)?[^\n]*\n[\s\S]*?(?=\n\s*(?:#{1,3}\s+|\*\*(?:Next Step|Sonraki Adım)\b)|$)/gi
+  const withoutNextSteps = answer
+    .replace(/\\n/g, '\n')
+    .replace(headingPattern, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  const question = isGroqAuraIdentityRequest(message)
+    ? (isTurkish
+      ? "İstersen AURA'nın üyelerini ve yayımladığı müzik çalışmalarını kaynaklarıyla daha ayrıntılı inceleyeyim mi?"
+      : "Would you like me to look more closely at AURA's members and music releases?")
+    : (isTurkish
+      ? 'İstersen bu konuyu daha ayrıntılı araştırıp önemli ayrıntıları kaynaklarıyla açıklayayım mı?'
+      : 'Would you like me to research this further and explain the key details with sources?')
+  return withoutNextSteps + (withoutNextSteps ? '\n\n' : '') +
+    (isTurkish ? '## Sonraki Adım 🧭\n\n' : '## Next Step 🧭\n\n') + question
+}
+
 function isGroqSimpleGreeting(message: string): boolean {
   const compact = normalizeGreetingText(message).replace(/\s/g, '')
   return new Set(['merhaba', 'naber', 'nasilsin']).has(compact)
@@ -1337,6 +1362,52 @@ function linkAuraMusicMentionsForGemini(answer: string, message: string): string
     .join('')
 }
 
+
+function getContextualNextStepQuestion(message: string, isTurkish: boolean): string {
+  const q = message.toLocaleLowerCase('tr-TR')
+
+  if (/hava|weather|yağmur|yagmur|sıcaklık|sicaklik|forecast|yağış|yagis/.test(q)) {
+    return isTurkish
+      ? 'İstersen saatlik tahmini ve yağışın gün içinde hangi saatlerde beklendiğini de kontrol edebilirim.'
+      : 'Would you like me to check the hourly forecast and when rain is expected?'
+  }
+  if (/iş|is ilan|job|career|internship|staj|fellowship|burs|freelance|remote|uzaktan|başvuru|basvuru/.test(q)) {
+    return isTurkish
+      ? 'İstersen uygun fırsatları konum, uzaktan çalışma, son başvuru tarihi ve uygunluk şartlarına göre daraltabilirim.'
+      : 'Would you like me to narrow the opportunities by location, remote status, deadlines, and eligibility?'
+  }
+  if (/ai tool|yapay zeka aracı|yapay zekâ aracı|platform|tool|araç|arac/.test(q)) {
+    return isTurkish
+      ? 'İstersen öne çıkan seçenekleri özellik, kullanım kolaylığı ve fiyat açısından karşılaştırabilirim.'
+      : 'Would you like me to compare the leading options by features, ease of use, and pricing?'
+  }
+  if (/karşılaştır|karsilastir|compare|vs\.?\b|farkı|farki|difference/.test(q)) {
+    return isTurkish
+      ? 'İstersen seçenekleri ihtiyaçlarına göre ağırlıklandırıp hangi durumda hangisinin daha mantıklı olduğunu çıkarabilirim.'
+      : 'Would you like me to weigh the options against your priorities and identify which fits each use case?'
+  }
+  if (/nasıl|nasil|how to|adım|adim|başla|basla|kurulum|setup/.test(q)) {
+    return isTurkish
+      ? 'İstersen bunu uygulayabileceğin somut, adım adım bir plana dönüştürebilirim.'
+      : 'Would you like me to turn this into a practical step-by-step plan?'
+  }
+
+  return isTurkish
+    ? 'İstersen bu konunun en önemli ayrıntılarını, pratik etkilerini veya uygulanabilir sonraki adımlarını birlikte derinleştirebilirim.'
+    : 'Would you like me to explore the most important details, practical implications, or actionable next steps?'
+}
+
+function ensureContextualNextStep(answer: string, message: string, isTurkish: boolean): string {
+  const headingPattern = /(?:^|\n)\s*(?:#{1,3}\s*)?(?:\*\*)?(?:Next Step|Sonraki Adım)(?:\*\*)?\s*(?:🧭)?\s*(?:→|:)?\s*([\s\S]*?)(?=\n\s*(?:#{1,3}\s+|\*\*(?:Next Step|Sonraki Adım)\b)|$)/i
+  const match = answer.match(headingPattern)
+  const existingQuestion = match?.[1]?.trim() ?? ''
+  const isEnglishFollowUp = /\b(would you|could you|do you want|if you would like|let me know|shall i)\b/i.test(existingQuestion)
+  if (match && existingQuestion.replace(/\s/g, '').length > 8 && !(isTurkish && isEnglishFollowUp)) return answer
+  const question = getContextualNextStepQuestion(message, isTurkish)
+  const cleanAnswer = match ? answer.replace(match[0], '').trim() : answer.trim()
+  const heading = isTurkish ? 'Sonraki Adım' : 'Next Step'
+  return cleanAnswer + (cleanAnswer ? '\n\n' : '') + '## ' + heading + ' 🧭\n\n' + question
+}
 function ensureGeminiNextStepEmoji(answer: string, isTurkish: boolean): string {
   const expectedHeading = isTurkish ? 'Sonraki Adım' : 'Next Step'
 
@@ -1834,12 +1905,162 @@ function localizeGeminiSectionHeadings(answer: string, isTurkish: boolean): stri
 
 function isTurkishMessage(message: string): boolean {
   const turkishChars = /[çğıöşüÇĞİÖŞÜ]/
-  const turkishWords = /\b(bir|ve|için|nedir|nasıl|mı|mi|mu|mü|bu|şu|ile|merhaba|selam|napıyosun|napıyon|araştır|araştırın|araştırır|grubunu|hakkında|karşılaştır|öner|açıkla|bul|incele|değerlendir)\b/i
+  const turkishWords = /\b(bir|ve|için|nedir|nasıl|mı|mi|mu|mü|bu|şu|ile|merhaba|selam|napıyosun|napıyon|araştır|araştırın|araştırır|grubunu|hakkında|karşılaştır|öner|açıkla|bul|incele|değerlendir|hava|durumu|yağmur|yagmur|sıcaklık|sicaklik|yağış|yagis|bugün|yarın)\b/i
 
   return turkishChars.test(message) || turkishWords.test(message)
 }
 
   
+type ChatHistoryItem = { role: 'user' | 'assistant'; content: string }
+
+function getConversationContext(history: ChatHistoryItem[]): string {
+  return history.slice(-12)
+    .map((item) => `${item.role === 'user' ? 'USER' : 'SHEILA'}: ${item.content.slice(0, 3000)}`)
+    .join('\n')
+}
+
+function hasWeatherIntent(message: string, history: ChatHistoryItem[]): boolean {
+  const weatherPattern = /\b(weather|temperature|forecast|rain|raining|snow|wind|humidity)\b|hava durumu|hava nasıl|kaç derece|yağmur|kar yağ|rüzgar|sıcaklık|nem/i
+  return weatherPattern.test(message) || history.slice(-8).some((item) => item.role === 'user' && weatherPattern.test(item.content))
+}
+
+function extractWeatherLocation(message: string): string | null {
+  const match = message.match(/(?:in|for|at)\s+([A-Z][\p{L}.' -]{1,40})/u)
+    ?? message.match(/([\p{L}][\p{L}.' -]{1,35})(?:'?(?:da|de|ta|te))\b/iu)
+    ?? message.match(/([\p{L}][\p{L}.' -]{1,35})\s+için\b/iu)
+  if (match?.[1]) {
+    const candidate = match[1].split(/\s+(?:on|for|today|tomorrow|this|next)\b/i)[0].trim().replace(/[?.!,]+$/, '')
+    if (!/^(today|tomorrow|tonight|this week|weather|hava|bugün|yarın|akşam|öğleden sonra)$/i.test(candidate)) return candidate
+  }
+  return null
+}
+
+function getIsoDateInTimeZone(date: Date, timezone: string): string {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    timeZone: timezone,
+  }).formatToParts(date)
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]))
+  return `${values.year}-${values.month}-${values.day}`
+}
+
+function extractWeatherDate(message: string, now: Date, timezone: string): string {
+  const iso = message.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/)
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`
+  const monthNames: Record<string, string> = {
+    january:'01', february:'02', march:'03', april:'04', may:'05', june:'06', july:'07', august:'08', september:'09', october:'10', november:'11', december:'12',
+    ocak:'01', subat:'02', şubat:'02', mart:'03', nisan:'04', mayis:'05', mayıs:'05', haziran:'06', temmuz:'07', agustos:'08', ağustos:'08', eylul:'09', eylül:'09', ekim:'10', kasim:'11', kasım:'11', aralik:'12', aralık:'12',
+  }
+  const named = message.match(/\b(\d{1,2})\s+(January|February|March|April|May|June|July|August|September|October|November|December|Ocak|Şubat|Subat|Mart|Nisan|Mayıs|Mayis|Haziran|Temmuz|Ağustos|Agustos|Eylül|Eylul|Ekim|Kasım|Kasim|Aralık|Aralik)(?:\s+(20\d{2}))?\b/i)
+  if (named) {
+    const month = monthNames[named[2].toLocaleLowerCase('tr-TR')]
+    const localYear = Number(getIsoDateInTimeZone(now, timezone).slice(0, 4))
+    const year = Number(named[3] || localYear)
+    return `${year}-${month}-${String(Number(named[1])).padStart(2,'0')}`
+  }
+  if (/\b(tomorrow|yarın)\b/i.test(message)) {
+    const [year, month, day] = getIsoDateInTimeZone(now, timezone).split('-').map(Number)
+    const tomorrow = new Date(Date.UTC(year, month - 1, day + 1))
+    return `${tomorrow.getUTCFullYear()}-${String(tomorrow.getUTCMonth() + 1).padStart(2, '0')}-${String(tomorrow.getUTCDate()).padStart(2, '0')}`
+  }
+  return getIsoDateInTimeZone(now, timezone)
+}
+
+async function getLiveWeather(message: string, history: ChatHistoryItem[], timezone: string, now: Date): Promise<string | null> {
+  if (!hasWeatherIntent(message, history)) return null
+  const previousWeatherMessages = history
+    .filter((item) => item.role === 'user' && /\b(weather|temperature|forecast|rain|raining|snow|wind|humidity)\b|hava durumu|hava nasıl|kaç derece|yağmur|kar yağ|rüzgar|sıcaklık|nem/i.test(item.content))
+    .slice(-3)
+  const location = extractWeatherLocation(message)
+    || [...previousWeatherMessages].reverse().map((item) => extractWeatherLocation(item.content)).find(Boolean)
+    || 'Istanbul'
+  const hasDateInCurrentMessage = /\b20\d{2}-\d{2}-\d{2}\b|\b\d{1,2}\s+(January|February|March|April|May|June|July|August|September|October|November|December|Ocak|Şubat|Subat|Mart|Nisan|Mayıs|Mayis|Haziran|Temmuz|Ağustos|Agustos|Eylül|Eylul|Ekim|Kasım|Kasim|Aralık|Aralik)\b|\b(tomorrow|yarın)\b/i.test(message)
+  const previousDateMessage = [...previousWeatherMessages].reverse().find((item) => /\b20\d{2}-\d{2}-\d{2}\b|\b\d{1,2}\s+(January|February|March|April|May|June|July|August|September|October|November|December|Ocak|Şubat|Subat|Mart|Nisan|Mayıs|Mayis|Haziran|Temmuz|Ağustos|Agustos|Eylül|Eylul|Ekim|Kasım|Kasim|Aralık|Aralik)\b|\b(tomorrow|yarın)\b/i.test(item.content))
+  const targetDate = extractWeatherDate(hasDateInCurrentMessage || !previousDateMessage ? message : previousDateMessage.content, now, timezone)
+  const geoResponse = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(location)}&count=1&language=en&format=json`)
+  if (!geoResponse.ok) throw new Error('Weather geocoding request failed')
+  const geo = await geoResponse.json() as { results?: Array<{ name: string; country?: string; latitude: number; longitude: number; timezone?: string }> }
+  const place = geo.results?.[0]
+  if (!place) return null
+  const params = new URLSearchParams({
+    latitude: String(place.latitude),
+    longitude: String(place.longitude),
+    current: 'temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m',
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max',
+    timezone: place.timezone || timezone || 'Europe/Istanbul',
+    forecast_days: '16',
+  })
+  const weatherResponse = await fetch(`https://api.open-meteo.com/v1/forecast?${params.toString()}`)
+  if (!weatherResponse.ok) throw new Error('Weather forecast request failed')
+  const data = await weatherResponse.json() as {
+    current?: { time: string; temperature_2m: number; apparent_temperature: number; relative_humidity_2m: number; precipitation: number; weather_code: number; wind_speed_10m: number }
+    daily?: { time: string[]; weather_code: number[]; temperature_2m_max: number[]; temperature_2m_min: number[]; precipitation_probability_max: number[]; wind_speed_10m_max: number[] }
+  }
+  const daily = data.daily
+  const index = daily?.time?.indexOf(targetDate) ?? -1
+  const labels: Record<number,string> = {0:'clear sky',1:'mainly clear',2:'partly cloudy',3:'overcast',45:'fog',48:'depositing rime fog',51:'light drizzle',53:'moderate drizzle',55:'dense drizzle',61:'slight rain',63:'moderate rain',65:'heavy rain',71:'slight snow',73:'moderate snow',75:'heavy snow',80:'rain showers',81:'moderate rain showers',82:'violent rain showers',95:'thunderstorm',96:'thunderstorm with light hail',99:'thunderstorm with heavy hail'}
+  const condition = (code: number) => labels[code] || 'variable conditions'
+  const trLabels: Record<number, string> = {0:'Açık',1:'Çoğunlukla açık',2:'Parçalı bulutlu',3:'Kapalı',45:'Sisli',48:'Yoğun sisli',51:'Hafif çisenti',53:'Çisenti',55:'Kuvvetli çisenti',61:'Hafif yağmurlu',63:'Yağmurlu',65:'Kuvvetli yağmurlu',71:'Hafif karlı',73:'Karlı',75:'Kuvvetli karlı',80:'Sağanak yağışlı',81:'Sağanak yağışlı',82:'Kuvvetli sağanak',95:'Gök gürültülü fırtına',96:'Dolu ihtimalli fırtına',99:'Kuvvetli dolulu fırtına'}
+  const weatherDateLabel = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'long', timeZone: place.timezone || timezone }).format(new Date(targetDate + 'T12:00:00Z'))
+  if (index >= 0 && daily) {
+    const isTurkish = isTurkishMessage(message)
+    const min = daily.temperature_2m_min[index]
+    const max = daily.temperature_2m_max[index]
+    const rain = daily.precipitation_probability_max[index]
+    const wind = daily.wind_speed_10m_max[index]
+    const conditionText = trLabels[daily.weather_code[index]] || 'Değişken hava koşulları'
+    const conditionEnglish = labels[daily.weather_code[index]] || 'Variable conditions'
+    const turkishPlacePhrase = place.name.toLocaleLowerCase('tr-TR').replace(/ı/g, 'i') === 'istanbul' ? "İstanbul'da" : `${place.name}'de`
+    const summary = isTurkish
+      ? rain >= 70
+        ? `\n\n${turkishPlacePhrase} bugün ${conditionText.toLocaleLowerCase('tr-TR')} bir hava bekleniyor. Yağış ihtimali yüksek; dışarı çıkarken şemsiye almanı öneririm.`
+        : rain >= 35
+          ? `\n\n${turkishPlacePhrase} bugün ${conditionText.toLocaleLowerCase('tr-TR')} bir hava bekleniyor. Gün içinde yağış görülebilir; dışarı çıkmadan önce tahmini kontrol etmekte fayda var.`
+          : `\n\n${turkishPlacePhrase} bugün ${conditionText.toLocaleLowerCase('tr-TR')} bir hava bekleniyor. Yağış ihtimali düşük görünüyor.`
+      : rain >= 70
+        ? `\n\nExpect ${conditionEnglish.toLocaleLowerCase('en-US')} conditions in ${place.name} today. Rain is likely, so taking an umbrella is recommended.`
+        : rain >= 35
+          ? `\n\nExpect ${conditionEnglish.toLocaleLowerCase('en-US')} conditions in ${place.name} today. Some rain is possible, so check the forecast before heading out.`
+          : `\n\nExpect ${conditionEnglish.toLocaleLowerCase('en-US')} conditions in ${place.name} today, with a low chance of rain.`
+    const details = isTurkish
+      ? [
+          `- 📍 **Konum:** ${place.name}, ${place.country || ''}`,
+          `- 📅 **Tarih:** ${weatherDateLabel}`,
+          `- 🌤️ **Hava durumu:** ${conditionText}`,
+          `- 🌡️ **Sıcaklık:** En düşük ${min}°C, en yüksek ${max}°C`,
+          `- 🌧️ **Yağış ihtimali:** %${rain}`,
+          `- 💨 **Rüzgâr:** En yüksek ${wind} km/sa`,
+        ]
+      : [
+          `- 📍 **Location:** ${place.name}, ${place.country || ''}`,
+          `- 📅 **Date:** ${weatherDateLabel}`,
+          `- 🌤️ **Conditions:** ${conditionEnglish}`,
+          `- 🌡️ **Temperature:** Low ${min}°C, high ${max}°C`,
+          `- 🌧️ **Chance of rain:** ${rain}%`,
+          `- 💨 **Wind:** Maximum ${wind} km/h`,
+        ]
+    const title = isTurkish ? `## ${turkishPlacePhrase} hava durumu` : `## Weather in ${place.name}`
+    const note = isTurkish
+      ? '_Bu değerler tahmindir; gerçekleşen hava koşulları değişebilir._'
+      : '_This is a forecast; actual conditions may vary._'
+    return [title, summary, '', ...details, '', note].join('\n')
+  }
+  if (data.current) {
+    return [
+      `📍 Konum: ${place.name}, ${place.country || ''}`,
+      `🕒 Güncel veri zamanı: ${data.current.time}`,
+      `🌤️ Hava durumu: ${trLabels[data.current.weather_code] || 'Değişken hava koşulları'}`,
+      `🌡️ Sıcaklık: ${data.current.temperature_2m}°C (hissedilen ${data.current.apparent_temperature}°C)`,
+      `🌧️ Yağış: ${data.current.precipitation} mm`,
+      `💨 Rüzgâr: ${data.current.wind_speed_10m} km/sa`,
+      `İstenen ${targetDate} tarihi 16 günlük tahmin aralığının dışında; bu nedenle o tarih için tahmin verilemiyor.`,
+    ].join('\n')
+  }
+  return null
+}
+
 export default async function handler(
   req: VercelRequest,
   res: VercelResponse,
@@ -1852,6 +2073,22 @@ export default async function handler(
 
   try {
     const message = req.body?.message
+    const history: ChatHistoryItem[] = Array.isArray(req.body?.history)
+      ? req.body.history
+          .filter((item: any) => item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string')
+          .slice(-12)
+          .map((item: any) => ({ role: item.role, content: item.content.slice(0, 3000) }))
+      : []
+    const timezone = typeof req.body?.timezone === 'string' ? req.body.timezone : 'Europe/Istanbul'
+    const clientDate = typeof req.body?.localDateTime === 'string' ? new Date(req.body.localDateTime) : new Date()
+    const validClientDate = Number.isNaN(clientDate.getTime()) ? new Date() : clientDate
+    let temporalContext = ''
+    try {
+      temporalContext = `User's local date and time: ${new Intl.DateTimeFormat('en-GB', { dateStyle: 'full', timeStyle: 'long', timeZone: timezone }).format(validClientDate)}. Time zone: ${timezone}. Default city context: Istanbul, Türkiye, when a local city is needed and none is specified. Interpret relative dates and times using this context unless the user explicitly specifies another location or time zone.`
+    } catch {
+      temporalContext = `Current date and time: ${new Date().toISOString()}. Default time zone: Europe/Istanbul.`
+    }
+    const conversationContext = [temporalContext, getConversationContext(history)].filter(Boolean).join('\n\n')
 
     if (!message || typeof message !== 'string') {
       return res.status(400).json({
@@ -1882,7 +2119,12 @@ export default async function handler(
       return res.status(200).send(greetingReply)
     }
 
-          const languageInstruction = isTurkishMessage(message)
+          const weatherContext = await getLiveWeather(message, history, timezone, validClientDate).catch((error) => {
+        console.error('SheiLa live weather lookup failed:', error)
+        return null
+      })
+
+      const languageInstruction = isTurkishMessage(message)
         ? "MANDATORY LANGUAGE: The user's message is in Turkish. Write the entire answer in fluent, natural Turkish, including every heading, finding title, explanation, list item, and conclusion. Keep proper names and official product names in their original form. Do not answer in English."
         : "MANDATORY LANGUAGE: Write the entire answer in the same language as the user's message. Do not switch languages unless explicitly requested."
 
@@ -1891,6 +2133,7 @@ export default async function handler(
         ? "REQUESTER COUNTRY CONTEXT: The requester's country is " + requesterCountry.name + " (" + requesterCountry.code + "), inferred from the request IP unless explicitly stated in the message. Consider this country when interpreting ambiguous local names and when researching location-sensitive topics such as artists and music groups, companies, institutions, laws, services, and opportunities. For ambiguous names, prioritize well-supported candidates from or relevant to this country, and clearly distinguish similarly named entities. If the user explicitly names a different country or location, that explicit location takes priority. Do not assume every question is country-specific; preserve global scope when the question is global."
         : "REQUESTER COUNTRY CONTEXT: No reliable requester-country information is available. Do not guess the user's country. Use any location stated explicitly in the question; otherwise preserve the appropriate global scope."
 
+      const isWeatherRequest = Boolean(weatherContext)
       const isCasual = isCasualMessage(message)
       const isGeminiSimple = isGeminiSimpleGreeting(message)
       const responseLevel = isGeminiSimple ? 'simple' : (isCasual ? 'casual' : classifyQuestion(message))
@@ -1904,7 +2147,10 @@ export default async function handler(
       if (!isCasual) {
         const searchStart = Date.now()
 
-        const search = await searchWeb(message, requesterCountry)
+        const searchQuery = conversationContext
+          ? `Conversation context:\n${conversationContext}\n\nCurrent user message: ${message}`
+          : message
+        const search = await searchWeb(searchQuery, requesterCountry)
         console.log(
           `SheiLa search strategy: ${isOrganizationResearchRequest(message) ? 'named-organization multi-angle' : 'standard'}`,
         )
@@ -1921,11 +2167,37 @@ export default async function handler(
         sources = getSources(search)
       }
 
-      const researchPrompt = isCasual
+      const researchPrompt = isWeatherRequest
         ? `
-USER MESSAGE:
+CONVERSATION HISTORY:
+${conversationContext || 'No earlier conversation.'}
 
+USER QUESTION:
 ${message}
+
+VERIFIED LIVE WEATHER DATA:
+${weatherContext}
+
+TASK:
+Answer in the user's language using only the verified live weather data above. Do not invent or estimate temperatures, conditions, precipitation probabilities, or wind speeds.
+Use a compact, readable format with these emoji labels on separate lines when the corresponding data is available:
+📍 Location: city and country
+🌤️ Conditions: weather description
+🌡️ Temperature: current temperature or forecast minimum and maximum, with °C
+🌧️ Rain: precipitation amount or precipitation probability, as supplied
+💨 Wind: wind speed, as supplied
+Mention the exact date for forecasts. Omit fields not present in the data. If the requested date is outside the forecast range, clearly say so instead of presenting current weather as that date's forecast. Keep the response concise and do not add unrelated research headings or citations.
+`
+        : isCasual
+        ? `
+CONVERSATION HISTORY:
+${conversationContext || 'No earlier conversation.'}
+
+USER MESSAGE:
+${message}
+
+LIVE WEATHER DATA:
+${weatherContext || 'No live weather lookup was used.'}
 
 TASK:
 
@@ -1934,9 +2206,14 @@ Do not force research headings or citations. Reply in the same language, warmly 
 `
         : isSimple
           ? `
-USER QUESTION:
+CONVERSATION HISTORY:
+${conversationContext || 'No earlier conversation.'}
 
+USER QUESTION:
 ${message}
+
+LIVE WEATHER DATA:
+${weatherContext || 'No live weather lookup was used.'}
 
 AVAILABLE WEB SOURCES:
 
@@ -1952,9 +2229,14 @@ Do not omit important qualifications for brevity. If the sources do not establis
 `
           : isMedium
             ? `
-USER QUESTION:
+CONVERSATION HISTORY:
+${conversationContext || 'No earlier conversation.'}
 
+USER QUESTION:
 ${message}
+
+LIVE WEATHER DATA:
+${weatherContext || 'No live weather lookup was used.'}
 
 AVAILABLE WEB SOURCES:
 
@@ -1970,9 +2252,14 @@ Do not force the full research-brief structure, exactly three findings, or a Nex
 Do not invent facts or citations. If the sources are incomplete or conflicting, explain the limitation.
 `
             : `
-USER REQUEST:
+CONVERSATION HISTORY:
+${conversationContext || 'No earlier conversation.'}
 
+USER REQUEST:
 ${message}
+
+LIVE WEATHER DATA:
+${weatherContext || 'No live weather lookup was used.'}
 
 WEB RESEARCH RESULTS:
 
@@ -2016,7 +2303,7 @@ Do not invent facts, citations, or unsupported conclusions. Do not create a Sour
               : isMedium
                 ? "You are SheiLa AI, a knowledgeable research assistant. Give moderately detailed, practical explanations in the user's language. Use supplied sources and cite factual claims as [Source N]. Include useful distinctions, examples, or steps when relevant. Do not force a full research report."
                 : SYSTEM_PROMPT}`,
-            maxOutputTokens: isSimple ? 900 : isMedium ? 1400 : 2200,
+            maxOutputTokens: isSimple ? 1800 : isMedium ? 3000 : 5000,
             thinkingConfig: {
               thinkingLevel: ThinkingLevel.LOW,
             },
@@ -2024,10 +2311,27 @@ Do not invent facts, citations, or unsupported conclusions. Do not create a Sour
         })
 
         let text = ''
+        let geminiFinishReason = ''
         for await (const chunk of geminiStream) {
           text += chunk.text ?? ''
+          const finishReason = chunk.candidates?.[0]?.finishReason
+          if (finishReason) geminiFinishReason = String(finishReason)
         }
         if (!text.trim()) throw new Error('Gemini returned an empty streamed response')
+        if (/MAX_TOKENS|LENGTH/i.test(geminiFinishReason)) {
+          console.warn('SheiLa Gemini: output limit reached; requesting continuation')
+          const continuation = await ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: `${researchPrompt}\n\nPREVIOUS PARTIAL ANSWER (continue this, do not repeat it):\n${text}\n\nContinue exactly where the answer stopped. Complete the unfinished sentence, list item, and all remaining required sections. Preserve the same language, facts, citations, and formatting. Do not restart or summarize.`,
+            config: {
+              systemInstruction: `${geminiLanguageInstruction}\n\nContinue the previous answer without repeating it. Finish all incomplete sentences and sections.`,
+              maxOutputTokens: 4000,
+              thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
+            },
+          })
+          const continuationText = continuation.text ?? ''
+          if (continuationText.trim()) text += `\n${continuationText.trim()}`
+        }
         return text
       })()
 
@@ -2056,7 +2360,7 @@ Do not invent facts, citations, or unsupported conclusions. Do not create a Sour
 
       if (streamedByGemini) {
         console.error('SheiLa Gemini stream stopped after partial output; skipping fallback to avoid mixing responses.')
-        if (!isGreetingMessage(message) && sources.length > 0) {
+        if (!isGreetingMessage(message) && !isWeatherRequest && sources.length > 0) {
           res.write(
             `\\n\\n### Sources\\n\\n${sources
               .map((source) => `${source.id}. [${source.title}](${source.url})`)
@@ -2072,20 +2376,70 @@ Do not invent facts, citations, or unsupported conclusions. Do not create a Sour
       try {
   
   const isGroqGreeting = isGroqSimpleGreeting(message)
+  let groqSearchContext = searchContext
+  let groqSources = sources
+
+  // Groq-only targeted retrieval for ambiguous AURA identity questions.
+  // Gemini continues to use the original shared search results unchanged.
+  if (isGroqAuraIdentityRequest(message)) {
+    const auraPlans: TavilySearchPlanItem[] = [
+      { query: 'AURA Türkiye müzik grubu üyeleri resmi kaynak', topic: 'general' },
+      { query: '"AURA" Türk kız grubu müzik üyeleri şarkıları', topic: 'general' },
+      { query: 'AURA4WORLD AURA music group members releases', topic: 'general' },
+    ]
+    const auraSearches = await Promise.allSettled(
+      auraPlans.map((plan) => runTavilySearch(plan, process.env.TAVILY_API_KEY!)),
+    )
+    const successfulAuraSearches = auraSearches.flatMap((result, index) =>
+      result.status === 'fulfilled'
+        ? [{ plan: auraPlans[index], data: result.value }]
+        : [],
+    )
+    if (successfulAuraSearches.length > 0) {
+      const auraResults = mergeSearchResults(successfulAuraSearches)
+      const groupResults = (auraResults.results ?? []).filter((result) => {
+        const evidence = [result.title, result.url, result.content].filter(Boolean).join(' ').toLocaleLowerCase('tr-TR')
+        const dictionaryLike = /dictionary|sözlük|meaning of aura|aura meaning|definition/.test(evidence)
+        const musicEvidence = /music|müzik|muzik|group|grup|band|artist|sanatçı|sanatci|member|üye|uye|song|şarkı|sarki|album|albüm|aura4world|youtube/.test(evidence)
+        return musicEvidence && !dictionaryLike
+      })
+      if (groupResults.length > 0) {
+        const groqResearch = { results: groupResults.slice(0, 5) }
+        groqSearchContext = formatSearchResults(groqResearch)
+        groqSources = getSources(groqResearch)
+        console.log(\`SheiLa Groq: AURA music-group search focused (\${groupResults.length} relevant results)\`)
+      } else {
+        console.warn('SheiLa Groq: targeted AURA search returned no clearly relevant music-group sources; keeping original sources')
+      }
+    }
+  }
+
   const groqPrompt = isGroqGreeting
     ? [
+        'CONVERSATION HISTORY:',
+        conversationContext || 'No earlier conversation.',
+        '',
         'USER MESSAGE:',
         message,
+        '',
+        'LIVE WEATHER DATA:',
+        weatherContext || 'No live weather lookup was used.',
         '',
         'TASK:',
         'Reply briefly and naturally in the user language. Do not add research sections or citations.',
       ].join('\n')
     : [
+        'CONVERSATION HISTORY:',
+        conversationContext || 'No earlier conversation.',
+        '',
         'USER QUESTION:',
         message,
         '',
+        'LIVE WEATHER DATA:',
+        weatherContext || 'No live weather lookup was used.',
+        '',
         'AVAILABLE WEB SOURCES:',
-        searchContext,
+        groqSearchContext,
         '',
         'TASK:',
         'Answer as an evidence-based research brief. A short factual question such as Manifest kimdir is still a research question and must receive all five sections.',
@@ -2119,18 +2473,37 @@ Do not invent facts, citations, or unsupported conclusions. Do not create a Sour
       content: `${groqPrompt}\n\nFINAL LANGUAGE CHECK: The language of the original user message—not the language of the web results—controls the language of the entire answer. Keep the wording concise and remove redundant phrases that add no information.`,
     },
   ],
-  max_completion_tokens: isGroqSimpleGreeting(message) ? 500 : 2600,
+  max_completion_tokens: isGroqSimpleGreeting(message) ? 1000 : 5000,
   reasoning_effort: 'low',
   stream: true,
 })
 
         let groqText = ''
+        let groqFinishReason = ''
         for await (const chunk of groqStream) {
-          const chunkText = chunk.choices[0]?.delta?.content ?? ''
+          const choice = chunk.choices[0]
+          const chunkText = choice?.delta?.content ?? ''
+          if (choice?.finish_reason) groqFinishReason = String(choice.finish_reason)
           if (!chunkText) continue
 
           groqText += chunkText
           streamedByGroq = true
+        }
+        if (/length|max_tokens/i.test(groqFinishReason)) {
+          console.warn('SheiLa Groq: output limit reached; requesting continuation')
+          const continuation = await groq.chat.completions.create({
+            model: 'openai/gpt-oss-120b',
+            messages: [
+              { role: 'system', content: `${languageInstruction} Continue the previous answer in the same language. Do not repeat anything already written. Complete unfinished sentences, lists, and required sections. Preserve factual accuracy and citation markers.` },
+              { role: 'user', content: `Original question:\n${message}\n\nAvailable sources:\n${searchContext}\n\nPartial answer to continue:\n${groqText}\n\nContinue exactly from the cutoff and finish the answer.` },
+            ],
+            max_completion_tokens: 4000,
+            reasoning_effort: 'low',
+          })
+          const continuationText = continuation.choices[0]?.message?.content
+          if (typeof continuationText === 'string' && continuationText.trim()) {
+            groqText += `\n${continuationText.trim()}`
+          }
         }
 
        if (!groqText) {
@@ -2163,7 +2536,7 @@ Do not invent facts, citations, or unsupported conclusions. Do not create a Sour
                   content: 'Original user request (language reference):\n' + message + '\n\nDraft answer to localize without changing its facts:\n' + groqText,
                 },
               ],
-              max_completion_tokens: 2600,
+              max_completion_tokens: 5000,
               reasoning_effort: 'low',
             })
             const localizedText = localizedResponse.choices[0]?.message?.content
@@ -2204,6 +2577,8 @@ if (!groqText.trim()) {
   throw new Error('Groq returned an empty response after cleanup')
 }
 
+        groqText = normalizeGroqNextStep(groqText, message)
+        sources = groqSources
         usedModel = 'groq/openai/gpt-oss-120b'
         lastError = null
 
@@ -2264,11 +2639,23 @@ if (!groqText.trim()) {
       answerText = ensureGeminiNextStepEmoji(answerText, isTurkishMessage(message))
     }
 
+    // Weather output is rendered deterministically after either provider responds.
+    // This guarantees the verified Open-Meteo fields and emoji labels are identical
+    // whether Gemini or Groq handled the request.
+    if (isWeatherRequest && weatherContext) {
+      answerText = weatherContext
+    }
+
+    // Always provide a relevant, clickable follow-up question after substantive answers.
+    if (!isGreetingMessage(message)) {
+      answerText = ensureContextualNextStep(answerText, message, isTurkishMessage(message))
+    }
+
     res.write(answerText)
 
     
 
-       if (!isGreetingMessage(message) && sources.length > 0) {
+       if (!isGreetingMessage(message) && !isWeatherRequest && sources.length > 0) {
       res.write(
         `\n\n### Sources\n\n${sources
           .map(
