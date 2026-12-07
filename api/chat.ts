@@ -2407,7 +2407,7 @@ Do not invent facts, citations, or unsupported conclusions. Do not create a Sour
         const groqResearch = { results: groupResults.slice(0, 5) }
         groqSearchContext = formatSearchResults(groqResearch)
         groqSources = getSources(groqResearch)
-        console.log(\`SheiLa Groq: AURA music-group search focused (\${groupResults.length} relevant results)\`)
+        console.log(`SheiLa Groq: AURA music-group search focused (${groupResults.length} relevant results)`)
       } else {
         console.warn('SheiLa Groq: targeted AURA search returned no clearly relevant music-group sources; keeping original sources')
       }
