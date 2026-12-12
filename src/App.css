@@ -1781,3 +1781,9 @@ html, body {
     margin-right: 8px;
   }
 }
+
+
+/* Keep the English placeholder slightly farther right without changing Turkish alignment. */
+.chat-box input.chat-input-en::placeholder {
+  padding-left: 12px;
+}
