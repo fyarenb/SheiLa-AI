@@ -404,7 +404,7 @@ function isTurkishUiMessage(message: string): boolean {
   const normalized = normalizeGreetingText(message)
   return (
     /[çğıöşüÇĞİÖŞÜ]/.test(message) ||
-    /\\b(bir|ve|icin|nedir|nasil|mi|mu|bu|su|ile|merhaba|selam|nap|ne|neler|kim|kimdir|grup|grubu|hakkinda|nerede|hangi|neden|kac|ara|arastir|acikla|bul|incele|oner|hava|durumu|bugun|yarin)\\b/i.test(normalized)
+    /\b(bir|ve|icin|nedir|nasil|mi|mu|bu|su|ile|merhaba|selam|nap|ne|neler|kim|kimdir|grup|grubu|hakkinda|nerede|hangi|neden|kac|ara|arastir|acikla|bul|incele|oner|hava|durumu|bugun|yarin)\b/i.test(normalized)
   )
 }
 
