@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import './App.css'
 
@@ -492,6 +492,16 @@ function getLocalGreetingReply(message: string): string | null {
 }
 
 function App() {
+  const [uiLanguage, setUiLanguage] = useState<'en' | 'tr'>(() => {
+    if (typeof window === 'undefined') return 'en'
+    const saved = window.localStorage.getItem('sheila-ui-language')
+    if (saved === 'tr' || saved === 'en') return saved
+    return navigator.language.toLowerCase().startsWith('tr') ? 'tr' : 'en'
+  })
+  useEffect(() => {
+    window.localStorage.setItem('sheila-ui-language', uiLanguage)
+  }, [uiLanguage])
+  const isTurkishUi = uiLanguage === 'tr'
   const [message, setMessage] = useState('')
   const [chatStarted, setChatStarted] = useState(false)
   const [loading, setLoading] = useState(false)
@@ -697,8 +707,8 @@ function App() {
               </span>
 
               <span className="action-copy">
-                <strong>Research &amp; Updates</strong>
-                <span>Find recent industry developments</span>
+                <strong>{isTurkishUi ? 'Araştırma ve Gündem' : 'Research &amp; Updates'}</strong>
+                <span>{isTurkishUi ? 'Sektördeki güncel gelişmeleri keşfet' : 'Find recent industry developments'}</span>
               </span>
             </button>
 
@@ -715,10 +725,8 @@ function App() {
               </span>
 
               <span className="action-copy">
-                <strong>Opportunities</strong>
-                <span>
-         Find jobs, internships &amp; fellowships
-                </span>
+                <strong>{isTurkishUi ? 'Fırsatlar' : 'Opportunities'}</strong>
+                <span>{isTurkishUi ? 'İş, staj ve fellowship fırsatlarını bul' : '{isTurkishUi ? 'İş, staj ve fellowship fırsatlarını bul' : 'Find jobs, internships &amp; fellowships'}'}</span>
               </span>
             </button>
 
@@ -733,8 +741,8 @@ function App() {
               </span>
 
               <span className="action-copy">
-                <strong>Tools &amp; Platforms</strong>
-                <span>Discover useful professional tools</span>
+                <strong>{isTurkishUi ? 'Araçlar ve Platformlar' : 'Tools &amp; Platforms'}</strong>
+                <span>{isTurkishUi ? 'Kullanışlı profesyonel araçları keşfet' : 'Discover useful professional tools'}</span>
               </span>
             </button>
           </div>
@@ -746,7 +754,7 @@ function App() {
               <SheilaWordmark />
               <span className="ai-label">AI</span>
             </div>
-
+            <button type="button" className="language-toggle" onClick={() => setUiLanguage(isTurkishUi ? 'en' : 'tr')} aria-label={isTurkishUi ? 'Switch to English' : 'Türkçe kullan'}>{isTurkishUi ? 'EN' : 'TR'}</button>
             <div className="status">
               <span className="status-dot" />
               <span>
@@ -763,7 +771,7 @@ function App() {
               >
                 <span className="chat-role">
                   {item.role === 'user' ? (
-                    'You'
+                    isTurkishUi ? 'Sen' : 'You'
                   ) : (
                     <span className="assistant-brand-name" aria-label="SheiLa AI">
                       <SheilaWordmark />
@@ -827,13 +835,13 @@ function App() {
               onChange={(event) =>
                 setMessage(event.target.value)
               }
-              placeholder="Ask SheiLa to research something..."
-              aria-label="Ask SheiLa"
+              placeholder={isTurkishUi ? 'SheiLa’dan araştırmasını istediğin konuyu yaz...' : 'Ask SheiLa to research something...'}
+              aria-label={isTurkishUi ? 'SheiLa’ya sor' : 'Ask SheiLa'}
             />
 
             <button
               type="submit"
-              aria-label="Send message"
+              aria-label={isTurkishUi ? 'Mesajı gönder' : 'Send message'}
               disabled={loading}
             >
               <SendIcon />
@@ -865,29 +873,24 @@ function App() {
             </div>
           </div>
         </div>
-
+        <button type="button" className="language-toggle" onClick={() => setUiLanguage(isTurkishUi ? 'en' : 'tr')} aria-label={isTurkishUi ? 'Switch to English' : 'Türkçe kullan'}>{isTurkishUi ? 'EN' : 'TR'}</button>
         <div className="status">
           <span className="status-dot" />
-          <span>Ready</span>
+          <span>{isTurkishUi ? 'Hazır' : 'Ready'}</span>
         </div>
       </header>
 
       <section className="welcome">
         <p className="eyebrow">
-          Hello, I’m <SheilaWordmark />
+          {isTurkishUi ? 'Merhaba, ben' : 'Hello, I’m'} <SheilaWordmark />
         </p>
 
         <h1>
-          Research smarter.
-          <br />
-          Find what <span>matters.</span>
+          {isTurkishUi ? <>Daha akıllı araştır.<br />Önemli olanı <span>keşfet.</span></> : <>Research smarter.<br />Find what <span>matters.</span></>}
         </h1>
 
         <p className="intro">
-          I monitor research, industry developments, tools,
-          discussions, and professional opportunities across AI,
-          AEO, GEO, SEO, technology, digital marketing,
-          e-commerce, and related fields.
+          {isTurkishUi ? 'AI, AEO, GEO, SEO, teknoloji, dijital pazarlama, e-ticaret ve ilgili alanlardaki araştırmaları, sektör gelişmelerini, araçları, tartışmaları ve profesyonel fırsatları takip ediyorum.' : 'I monitor research, industry developments, tools, discussions, and professional opportunities across AI, AEO, GEO, SEO, technology, digital marketing, e-commerce, and related fields.'}
         </p>
       </section>
 
@@ -915,7 +918,7 @@ function App() {
 
       <section
         className="quick-actions"
-        aria-label="SheiLa capabilities"
+        aria-label={isTurkishUi ? 'SheiLa yetenekleri' : 'SheiLa capabilities'}
       >
         <button
           type="button"
@@ -929,7 +932,7 @@ function App() {
 
           <span className="action-copy">
             <strong>Research &amp; Updates</strong>
-            <span>Find recent industry developments</span>
+            <span>{isTurkishUi ? 'Sektördeki güncel gelişmeleri keşfet' : 'Find recent industry developments'}</span>
           </span>
 
           <span className="action-arrow">→</span>
@@ -969,7 +972,7 @@ function App() {
 
           <span className="action-copy">
             <strong>Tools &amp; Platforms</strong>
-            <span>Discover useful professional tools</span>
+            <span>{isTurkishUi ? 'Kullanışlı profesyonel araçları keşfet' : 'Discover useful professional tools'}</span>
           </span>
 
           <span className="action-arrow">→</span>
@@ -980,8 +983,7 @@ function App() {
         <strong>
           <SheilaWordmark />
         </strong>{' '}
-        prioritizes relevance, recency, source credibility,
-        factual support, practical value, and safety.{' '}
+        {isTurkishUi ? 'ilgi düzeyini, güncelliği, kaynak güvenilirliğini, olgusal desteği, pratik değeri ve güvenliği önceliklendirir.' : 'prioritizes relevance, recency, source credibility, factual support, practical value, and safety.'}{' '}
         <span>♥</span>
       </p>
     </main>
