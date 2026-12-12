@@ -388,6 +388,19 @@ function renderSheilaContent(
   )
 }
 
+function isTurkishUiMessage(message: string): boolean {
+  return (
+    /[çğıöşüÇĞİÖŞÜ]/.test(message) ||
+    /\\b(bir|ve|icin|nedir|nasil|mi|mu|bu|su|ile|merhaba|selam|ne|neler|kim|kimdir|nerede|hangi|neden|kac|arastir|hava|durumu|bugun|yarin)\\b/i.test(
+      message
+        .toLocaleLowerCase('tr-TR')
+        .normalize('NFD')
+        .replace(/[\\u0300-\\u036f]/g, '')
+        .replace(/ı/g, 'i'),
+    )
+  )
+}
+
 function normalizeGreetingText(message: string): string {
   return message
     .trim()
@@ -769,7 +782,7 @@ function App() {
               >
                 <span className="chat-role">
                   {item.role === 'user' ? (
-                    isTurkishUi ? 'Sen' : 'You'
+                    isTurkishUiMessage(item.content) ? 'Sen' : 'You'
                   ) : (
                     <span className="assistant-brand-name" aria-label="SheiLa AI">
                       <SheilaWordmark />
@@ -921,7 +934,7 @@ function App() {
         <button
           type="button"
           onClick={() =>
-            submitResearchQuestion('Find the latest AI news')
+            submitResearchQuestion(isTurkishUi ? 'En güncel yapay zekâ haberlerini bul' : 'Find the latest AI news')
           }
         >
           <span className="action-icon blue">
@@ -959,7 +972,7 @@ function App() {
         <button
           type="button"
           onClick={() =>
-            submitResearchQuestion('Find useful AI tools')
+            submitResearchQuestion(isTurkishUi ? 'Yararlı yapay zekâ araçlarını bul' : 'Find useful AI tools')
           }
         >
           <span className="action-icon blue">
