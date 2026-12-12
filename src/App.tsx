@@ -845,6 +845,7 @@ function App() {
               onChange={(event) =>
                 setMessage(event.target.value)
               }
+              className={isTurkishUi ? 'chat-input-tr' : 'chat-input-en'}
               placeholder={isTurkishUi ? 'SheiLa’dan araştırmasını istediğin konuyu yaz...' : 'Ask SheiLa to research something...'}
               aria-label={isTurkishUi ? 'SheiLa’ya sor' : 'Ask SheiLa'}
             />
@@ -914,6 +915,7 @@ function App() {
           onChange={(event) =>
             setMessage(event.target.value)
           }
+          className={isTurkishUi ? 'chat-input-tr' : 'chat-input-en'}
           placeholder={isTurkishUi ? 'SheiLa’dan araştırmasını istediğin konuyu yaz...' : 'Ask SheiLa to research something...'}
           aria-label={isTurkishUi ? 'SheiLa’ya sor' : 'Ask SheiLa'}
         />
