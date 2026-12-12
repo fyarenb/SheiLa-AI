@@ -400,6 +400,14 @@ function normalizeGreetingText(message: string): string {
     .trim()
 }
 
+function isTurkishUiMessage(message: string): boolean {
+  const normalized = normalizeGreetingText(message)
+  return (
+    /[çğıöşüÇĞİÖŞÜ]/.test(message) ||
+    /\\b(bir|ve|icin|nedir|nasil|mi|mu|bu|su|ile|merhaba|selam|nap|ne|neler|kim|kimdir|grup|grubu|hakkinda|nerede|hangi|neden|kac|ara|arastir|acikla|bul|incele|oner|hava|durumu|bugun|yarin)\\b/i.test(normalized)
+  )
+}
+
 function greetingEditDistance(left: string, right: string): number {
   const previous = Array.from({ length: right.length + 1 }, (_, index) => index)
 
@@ -750,7 +758,11 @@ function App() {
             <div className="status">
               <span className="status-dot" />
               <span>
-                {loading ? 'Researching' : 'Ready'}
+                {loading
+                  ? isTurkishUiMessage([...messages].reverse().find((item) => item.role === 'user')?.content ?? '')
+                    ? 'Araştırılıyor'
+                    : 'Researching'
+                  : 'Ready'}
               </span>
             </div>
           </header>
@@ -802,10 +814,8 @@ function App() {
                     const latestUserMessage = [...messages]
                       .reverse()
                       .find((item) => item.role === 'user')?.content ?? ''
-                    const isTurkishQuestion =
-                      /[çğıöşüÇĞİÖŞÜ]/.test(latestUserMessage) ||
-                      /\b(bir|ve|için|nedir|nasıl|mı|mi|mu|mü|bu|şu|ile|merhaba|selam|napıyosun|napıyon|ne|neler|kim|kimdir|grup|grubu|hakkında|hakkinda|nerede|hangi|neden|kaç|kac|ara|araştır|arastir|açıkla|acikla|bul|incele|öner|oner)\b/i.test(latestUserMessage)
-                    return isTurkishQuestion ? 'araştırılıyor...' : 'researching...'
+                    const isTurkishQuestion = isTurkishUiMessage(latestUserMessage)
+                    return isTurkishQuestion ? 'Araştırılıyor...' : 'Researching...'
                   })()}
                   </span> 
                  
