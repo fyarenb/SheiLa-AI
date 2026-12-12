@@ -703,7 +703,7 @@ function App() {
             </div>
 
             <div className="brand-subtitle">
-              {isTurkishUi ? <>Araştırma ve Fırsat<br />Keşfi</> : <>Research &amp; Opportunity<br />Intelligence</>}
+              {isTurkishUi ? <>Araştırma ve Bilgilendirme<br />Yapay Zekâsı</> : <>Research &amp; Information<br />AI</>}
             </div>
           </a>
 
@@ -879,7 +879,7 @@ function App() {
             </div>
 
             <div className="brand-subtitle">
-              {isTurkishUi ? <>Araştırma ve Fırsat<br />Keşfi</> : <>Research &amp; Opportunity<br />Intelligence</>}
+              {isTurkishUi ? <>Araştırma ve Bilgilendirme<br />Yapay Zekâsı</> : <>Research &amp; Information<br />AI</>}
             </div>
           </div>
         </div>
