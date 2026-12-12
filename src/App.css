@@ -266,7 +266,7 @@ html, body {
   align-items: center;
   width: 100%;
   min-height: 68px;
-  padding: 7px 8px 7px 8px;
+  padding: 7px 8px 7px 4px;
   box-sizing: border-box;
   border: 1.5px solid #c8dff7;
   border-radius: 16px;
@@ -283,8 +283,8 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  flex: 0 0 28px;
+  width: 22px;
+  flex: 0 0 22px;
   margin-right: 0;
 }
 
