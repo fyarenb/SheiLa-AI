@@ -962,7 +962,7 @@ function App() {
           <span className="action-copy">
             <strong>{isTurkishUi ? 'Fırsatlar' : 'Opportunities'}</strong>
             <span>
-              Find jobs, internships &amp; fellowships
+              {isTurkishUi ? 'İş, staj ve fellowship fırsatlarını bul' : 'Find jobs, internships &amp; fellowships'}
             </span>
           </span>
 
