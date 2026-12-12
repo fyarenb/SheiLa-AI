@@ -1749,3 +1749,35 @@ html, body {
 .groq-answer p + p {
   margin-top: 1em !important;
 }
+
+
+/* Language selector */
+.language-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1.5px solid #315b91;
+  border-radius: 18px;
+  background: #ffffff;
+  color: #315b91;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.language-toggle:hover {
+  background: #e8f2ff;
+}
+.chat-main-header .language-toggle {
+  margin-left: auto;
+  margin-right: 12px;
+}
+@media (max-width: 700px) {
+  .chat-main-header .language-toggle {
+    margin-left: auto;
+    margin-right: 8px;
+  }
+}
