@@ -719,7 +719,7 @@ function App() {
               </span>
 
               <span className="action-copy">
-                <strong>{isTurkishUi ? 'Araştırma ve Gündem' : 'Research &amp; Updates'}</strong>
+                <strong>{isTurkishUi ? 'Analiz ve Gündem' : 'Research &amp; Updates'}</strong>
                 <span>{isTurkishUi ? 'Sektördeki güncel gelişmeleri keşfet' : 'Find recent industry developments'}</span>
               </span>
             </button>
@@ -941,7 +941,7 @@ function App() {
           </span>
 
           <span className="action-copy">
-            <strong>{isTurkishUi ? 'Araştırma ve Gündem' : 'Research &amp; Updates'}</strong>
+            <strong>{isTurkishUi ? 'Analiz ve Gündem' : 'Research &amp; Updates'}</strong>
             <span>{isTurkishUi ? 'Sektördeki güncel gelişmeleri keşfet' : 'Find recent industry developments'}</span>
           </span>
 
