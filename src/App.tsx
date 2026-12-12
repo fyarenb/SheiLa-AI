@@ -703,7 +703,7 @@ function App() {
             </div>
 
             <div className="brand-subtitle">
-              {isTurkishUi ? <>Araştırma ve Bilgilendirme<br />Yapay Zekâsı</> : <>Research &amp; Opportunity<br />AI</>}
+              {isTurkishUi ? <>Araştırma ve Bilgilendirme<br />Yapay Zekâsı</> : <>Research & Opportunity<br />AI</>}
             </div>
           </a>
 
@@ -719,7 +719,7 @@ function App() {
               </span>
 
               <span className="action-copy">
-                <strong>{isTurkishUi ? 'Analiz ve Gündem' : 'Research &amp; Updates'}</strong>
+                <strong>{isTurkishUi ? 'Analiz ve Gündem' : 'Research & Updates'}</strong>
                 <span>{isTurkishUi ? 'Sektördeki güncel gelişmeleri keşfet' : 'Find recent industry developments'}</span>
               </span>
             </button>
@@ -736,7 +736,7 @@ function App() {
 
               <span className="action-copy">
                 <strong>{isTurkishUi ? 'Fırsatlar' : 'Opportunities'}</strong>
-                <span>{isTurkishUi ? 'İş, staj ve fellowship fırsatlarını bul' : 'Find jobs, internships &amp; fellowships'}</span>
+                <span>{isTurkishUi ? 'İş, staj ve fellowship fırsatlarını bul' : 'Find jobs, internships & fellowships'}</span>
               </span>
             </button>
 
@@ -751,7 +751,7 @@ function App() {
               </span>
 
               <span className="action-copy">
-                <strong>{isTurkishUi ? 'Araçlar ve Platformlar' : 'Tools &amp; Platforms'}</strong>
+                <strong>{isTurkishUi ? 'Araçlar ve Platformlar' : 'Tools & Platforms'}</strong>
                 <span>{isTurkishUi ? 'Kullanışlı profesyonel araçları keşfet' : 'Discover useful professional tools'}</span>
               </span>
             </button>
@@ -880,7 +880,7 @@ function App() {
             </div>
 
             <div className="brand-subtitle">
-              {isTurkishUi ? <>Araştırma ve Bilgilendirme<br />Yapay Zekâsı</> : <>Research &amp; Opportunity<br />AI</>}
+              {isTurkishUi ? <>Araştırma ve Bilgilendirme<br />Yapay Zekâsı</> : <>Research & Opportunity<br />AI</>}
             </div>
           </div>
         </div>
@@ -943,7 +943,7 @@ function App() {
           </span>
 
           <span className="action-copy">
-            <strong>{isTurkishUi ? 'Analiz ve Gündem' : 'Research &amp; Updates'}</strong>
+            <strong>{isTurkishUi ? 'Analiz ve Gündem' : 'Research & Updates'}</strong>
             <span>{isTurkishUi ? 'Sektördeki güncel gelişmeleri keşfet' : 'Find recent industry developments'}</span>
           </span>
 
@@ -963,7 +963,7 @@ function App() {
           <span className="action-copy">
             <strong>{isTurkishUi ? 'Fırsatlar' : 'Opportunities'}</strong>
             <span>
-              {isTurkishUi ? 'İş, staj ve fellowship fırsatlarını bul' : 'Find jobs, internships &amp; fellowships'}
+              {isTurkishUi ? 'İş, staj ve fellowship fırsatlarını bul' : 'Find jobs, internships & fellowships'}
             </span>
           </span>
 
@@ -981,7 +981,7 @@ function App() {
           </span>
 
           <span className="action-copy">
-            <strong>{isTurkishUi ? 'Araçlar ve Platformlar' : 'Tools &amp; Platforms'}</strong>
+            <strong>{isTurkishUi ? 'Araçlar ve Platformlar' : 'Tools & Platforms'}</strong>
             <span>{isTurkishUi ? 'Kullanışlı profesyonel araçları keşfet' : 'Discover useful professional tools'}</span>
           </span>
 
