@@ -507,12 +507,11 @@ function getLocalGreetingReply(message: string): string | null {
 function App() {
   const [uiLanguage, setUiLanguage] = useState<'en' | 'tr'>(() => {
     if (typeof window === 'undefined') return 'en'
-    const saved = window.localStorage.getItem('sheila-ui-language')
-    if (saved === 'tr' || saved === 'en') return saved
-    return navigator.language.toLowerCase().startsWith('tr') ? 'tr' : 'en'
+    const saved = window.localStorage.getItem('sheila-ui-language-v2')
+    return saved === 'tr' || saved === 'en' ? saved : 'en'
   })
   useEffect(() => {
-    window.localStorage.setItem('sheila-ui-language', uiLanguage)
+    window.localStorage.setItem('sheila-ui-language-v2', uiLanguage)
   }, [uiLanguage])
   const isTurkishUi = uiLanguage === 'tr'
   const [message, setMessage] = useState('')
@@ -992,7 +991,7 @@ function App() {
         <strong>
           <SheilaWordmark />
         </strong>{' '}
-        {isTurkishUi ? 'ilgi düzeyini, güncelliği, kaynak güvenilirliğini, olgusal desteği, pratik değeri ve güvenliği önceliklendirir.' : 'prioritizes relevance, recency, source credibility, factual support, practical value, and safety.'}{' '}
+        {isTurkishUi ? 'yanıtlarında ilgi düzeyine, güncelliğe, kaynak güvenilirliğine, bilgilerin doğrulanabilirliğine, pratik faydaya ve güvenliğe öncelik verir.' : 'prioritizes relevance, recency, source credibility, factual support, practical value, and safety.'}{' '}
         <span>♥</span>
       </p>
     </main>
