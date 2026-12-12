@@ -691,7 +691,7 @@ function App() {
             </div>
 
             <div className="brand-subtitle">
-              Research &amp; Opportunity<br />Intelligence
+              {isTurkishUi ? <>Araştırma ve Fırsat<br />Zekâsı</> : <>Research &amp; Opportunity<br />Intelligence</>}
             </div>
           </a>
 
@@ -699,7 +699,7 @@ function App() {
             <button
               type="button"
               onClick={() =>
-                submitResearchQuestion('Find the latest AI news')
+                submitResearchQuestion(isTurkishUi ? 'En güncel yapay zekâ haberlerini bul' : 'Find the latest AI news')
               }
             >
               <span className="action-icon blue">
@@ -715,9 +715,7 @@ function App() {
             <button
               type="button"
               onClick={() =>
-                submitResearchQuestion(
-  'Find currently open jobs, internships, freelance opportunities, and fellowships related to AI, AI Search, AEO, GEO, SEO, search quality evaluation, data annotation, digital marketing, technology, and copywriting. Prioritize opportunities that are currently accepting applications. For each opportunity, provide the organization, exact position or program, opportunity type, location or remote status, deadline if available, eligibility, current status, why it is relevant, and the verified application source.'
-)
+                submitResearchQuestion(isTurkishUi ? 'AI, AI Search, AEO, GEO, SEO, arama kalitesi değerlendirmesi, veri etiketleme, dijital pazarlama, teknoloji ve metin yazarlığı alanlarında şu anda başvuru kabul eden iş, staj, freelance çalışma ve fellowship fırsatlarını bul. Her fırsat için kurum adını, pozisyon veya programı, fırsat türünü, konumu veya uzaktan çalışma durumunu, varsa son başvuru tarihini, uygunluk koşullarını, güncel başvuru durumunu, neden ilgili olduğunu ve doğrulanmış başvuru kaynağını belirt.' : 'Find currently open jobs, internships, freelance opportunities, and fellowships related to AI, AI Search, AEO, GEO, SEO, search quality evaluation, data annotation, digital marketing, technology, and copywriting. Prioritize opportunities that are currently accepting applications. For each opportunity, provide the organization, exact position or program, opportunity type, location or remote status, deadline if available, eligibility, current status, why it is relevant, and the verified application source.')
               }
             >
               <span className="action-icon pink">
@@ -726,14 +724,14 @@ function App() {
 
               <span className="action-copy">
                 <strong>{isTurkishUi ? 'Fırsatlar' : 'Opportunities'}</strong>
-                <span>{isTurkishUi ? 'İş, staj ve fellowship fırsatlarını bul' : '{isTurkishUi ? 'İş, staj ve fellowship fırsatlarını bul' : 'Find jobs, internships &amp; fellowships'}'}</span>
+                <span>{isTurkishUi ? 'İş, staj ve fellowship fırsatlarını bul' : 'Find jobs, internships &amp; fellowships'}</span>
               </span>
             </button>
 
             <button
               type="button"
               onClick={() =>
-                submitResearchQuestion('Find useful AI tools')
+                submitResearchQuestion(isTurkishUi ? 'Yararlı yapay zekâ araçlarını bul' : 'Find useful AI tools')
               }
             >
               <span className="action-icon blue">
@@ -758,7 +756,7 @@ function App() {
             <div className="status">
               <span className="status-dot" />
               <span>
-                {loading ? 'Researching' : 'Ready'}
+                {loading ? (isTurkishUi ? 'Araştırılıyor' : 'Researching') : (isTurkishUi ? 'Hazır' : 'Ready')}
               </span>
             </div>
           </header>
@@ -813,7 +811,7 @@ function App() {
                     const isTurkishQuestion =
                       /[çğıöşüÇĞİÖŞÜ]/.test(latestUserMessage) ||
                       /\b(bir|ve|için|nedir|nasıl|mı|mi|mu|mü|bu|şu|ile|merhaba|selam|napıyosun|napıyon|ne|neler|kim|kimdir|grup|grubu|hakkında|hakkinda|nerede|hangi|neden|kaç|kac|ara|araştır|arastir|açıkla|acikla|bul|incele|öner|oner)\b/i.test(latestUserMessage)
-                    return isTurkishQuestion ? 'araştırılıyor...' : 'researching...'
+                    return isTurkishQuestion ? 'Araştırılıyor...' : 'Researching...'
                   })()}
                   </span> 
                  
@@ -869,7 +867,7 @@ function App() {
             </div>
 
             <div className="brand-subtitle">
-              Research &amp; Opportunity<br />Intelligence
+              {isTurkishUi ? <>Araştırma ve Fırsat<br />Zekâsı</> : <>Research &amp; Opportunity<br />Intelligence</>}
             </div>
           </div>
         </div>
@@ -904,13 +902,13 @@ function App() {
           onChange={(event) =>
             setMessage(event.target.value)
           }
-          placeholder="Ask SheiLa to research something..."
-          aria-label="Ask SheiLa"
+          placeholder={isTurkishUi ? 'SheiLa’dan araştırmasını istediğin konuyu yaz...' : 'Ask SheiLa to research something...'}
+          aria-label={isTurkishUi ? 'SheiLa’ya sor' : 'Ask SheiLa'}
         />
 
         <button
           type="submit"
-          aria-label="Send message"
+          aria-label={isTurkishUi ? 'Mesajı gönder' : 'Send message'}
         >
           <SendIcon />
         </button>
@@ -931,7 +929,7 @@ function App() {
           </span>
 
           <span className="action-copy">
-            <strong>Research &amp; Updates</strong>
+            <strong>{isTurkishUi ? 'Araştırma ve Gündem' : 'Research &amp; Updates'}</strong>
             <span>{isTurkishUi ? 'Sektördeki güncel gelişmeleri keşfet' : 'Find recent industry developments'}</span>
           </span>
 
@@ -941,9 +939,7 @@ function App() {
         <button
           type="button"
           onClick={() =>
-            submitResearchQuestion(
-  'Find currently open jobs, internships, freelance opportunities, and fellowships related to AI, AI Search, AEO, GEO, SEO, search quality evaluation, data annotation, digital marketing, technology, and copywriting. Prioritize opportunities that are currently accepting applications. For each opportunity, provide the organization, exact position or program, opportunity type, location or remote status, deadline if available, eligibility, current status, why it is relevant, and the verified application source.'
-)
+            submitResearchQuestion(isTurkishUi ? 'AI, AI Search, AEO, GEO, SEO, arama kalitesi değerlendirmesi, veri etiketleme, dijital pazarlama, teknoloji ve metin yazarlığı alanlarında şu anda başvuru kabul eden iş, staj, freelance çalışma ve fellowship fırsatlarını bul. Her fırsat için kurum adını, pozisyon veya programı, fırsat türünü, konumu veya uzaktan çalışma durumunu, varsa son başvuru tarihini, uygunluk koşullarını, güncel başvuru durumunu, neden ilgili olduğunu ve doğrulanmış başvuru kaynağını belirt.' : 'Find currently open jobs, internships, freelance opportunities, and fellowships related to AI, AI Search, AEO, GEO, SEO, search quality evaluation, data annotation, digital marketing, technology, and copywriting. Prioritize opportunities that are currently accepting applications. For each opportunity, provide the organization, exact position or program, opportunity type, location or remote status, deadline if available, eligibility, current status, why it is relevant, and the verified application source.')
           }
         >
           <span className="action-icon pink">
@@ -951,7 +947,7 @@ function App() {
           </span>
 
           <span className="action-copy">
-            <strong>Opportunities</strong>
+            <strong>{isTurkishUi ? 'Fırsatlar' : 'Opportunities'}</strong>
             <span>
               Find jobs, internships &amp; fellowships
             </span>
@@ -971,7 +967,7 @@ function App() {
           </span>
 
           <span className="action-copy">
-            <strong>Tools &amp; Platforms</strong>
+            <strong>{isTurkishUi ? 'Araçlar ve Platformlar' : 'Tools &amp; Platforms'}</strong>
             <span>{isTurkishUi ? 'Kullanışlı profesyonel araçları keşfet' : 'Discover useful professional tools'}</span>
           </span>
 
