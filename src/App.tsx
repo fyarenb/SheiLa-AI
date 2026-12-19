@@ -764,12 +764,14 @@ function App() {
               <SheilaWordmark />
               <span className="ai-label">AI</span>
             </div>
-            <button type="button" className="language-toggle" onClick={() => setUiLanguage(isTurkishUi ? 'en' : 'tr')} aria-label={isTurkishUi ? 'Switch to English' : 'Türkçe kullan'}>{isTurkishUi ? 'EN' : 'TR'}</button>
-            <div className="status">
-              <span className="status-dot" />
-              <span>
-                {loading ? (isTurkishUi ? 'Araştırılıyor' : 'Researching') : (isTurkishUi ? 'Hazır' : 'Ready')}
-              </span>
+            <div className="chat-header-controls">
+              <button type="button" className="language-toggle" onClick={() => setUiLanguage(isTurkishUi ? 'en' : 'tr')} aria-label={isTurkishUi ? 'Switch to English' : 'Türkçe kullan'}>{isTurkishUi ? 'EN' : 'TR'}</button>
+              <div className="status">
+                <span className="status-dot" />
+                <span>
+                  {loading ? (isTurkishUi ? 'Araştırılıyor' : 'Researching') : (isTurkishUi ? 'Hazır' : 'Ready')}
+                </span>
+              </div>
             </div>
           </header>
 
