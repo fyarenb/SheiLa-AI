@@ -1804,3 +1804,9 @@ html, body {
 .chat-header-controls .status {
   margin-left: 0;
 }
+
+
+/* Give the sparkle icon a little breathing room before the input text. */
+.chat-box .chat-sparkle {
+  margin-right: 8px;
+}
