@@ -2011,11 +2011,19 @@ async function getLiveWeather(message: string, history: ChatHistoryItem[], timez
   const hasDateInCurrentMessage = /\b20\d{2}-\d{2}-\d{2}\b|\b\d{1,2}\s+(January|February|March|April|May|June|July|August|September|October|November|December|Ocak|Şubat|Subat|Mart|Nisan|Mayıs|Mayis|Haziran|Temmuz|Ağustos|Agustos|Eylül|Eylul|Ekim|Kasım|Kasim|Aralık|Aralik)\b|\b(tomorrow|yarın)\b/i.test(message)
   const previousDateMessage = [...previousWeatherMessages].reverse().find((item) => /\b20\d{2}-\d{2}-\d{2}\b|\b\d{1,2}\s+(January|February|March|April|May|June|July|August|September|October|November|December|Ocak|Şubat|Subat|Mart|Nisan|Mayıs|Mayis|Haziran|Temmuz|Ağustos|Agustos|Eylül|Eylul|Ekim|Kasım|Kasim|Aralık|Aralik)\b|\b(tomorrow|yarın)\b/i.test(item.content))
   const targetDate = extractWeatherDate(hasDateInCurrentMessage || !previousDateMessage ? message : previousDateMessage.content, now, timezone)
-  const geoResponse = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(location)}&count=1&language=en&format=json`)
+  const isTurkish = isTurkishMessage(message)
+  const geoLanguage = isTurkish ? 'tr' : 'en'
+  const geoResponse = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(location)}&count=1&language=${geoLanguage}&format=json`)
   if (!geoResponse.ok) throw new Error('Weather geocoding request failed')
   const geo = await geoResponse.json() as { results?: Array<{ name: string; country?: string; latitude: number; longitude: number; timezone?: string }> }
   const place = geo.results?.[0]
   if (!place) return null
+  const localizedPlaceName = isTurkish && place.name.toLocaleLowerCase('tr-TR').replace(/ı/g, 'i') === 'istanbul'
+    ? 'İstanbul'
+    : place.name
+  const localizedCountryName = isTurkish && /^(turkey|türkiye)$/i.test(place.country || '')
+    ? 'Türkiye Cumhuriyeti'
+    : place.country || ''
   const params = new URLSearchParams({
     latitude: String(place.latitude),
     longitude: String(place.longitude),
@@ -2037,14 +2045,13 @@ async function getLiveWeather(message: string, history: ChatHistoryItem[], timez
   const trLabels: Record<number, string> = {0:'Açık',1:'Çoğunlukla açık',2:'Parçalı bulutlu',3:'Kapalı',45:'Sisli',48:'Yoğun sisli',51:'Hafif çisenti',53:'Çisenti',55:'Kuvvetli çisenti',61:'Hafif yağmurlu',63:'Yağmurlu',65:'Kuvvetli yağmurlu',71:'Hafif karlı',73:'Karlı',75:'Kuvvetli karlı',80:'Sağanak yağışlı',81:'Sağanak yağışlı',82:'Kuvvetli sağanak',95:'Gök gürültülü fırtına',96:'Dolu ihtimalli fırtına',99:'Kuvvetli dolulu fırtına'}
   const weatherDateLabel = new Intl.DateTimeFormat('tr-TR', { dateStyle: 'long', timeZone: place.timezone || timezone }).format(new Date(targetDate + 'T12:00:00Z'))
   if (index >= 0 && daily) {
-    const isTurkish = isTurkishMessage(message)
     const min = daily.temperature_2m_min[index]
     const max = daily.temperature_2m_max[index]
     const rain = daily.precipitation_probability_max[index]
     const wind = daily.wind_speed_10m_max[index]
     const conditionText = trLabels[daily.weather_code[index]] || 'Değişken hava koşulları'
     const conditionEnglish = labels[daily.weather_code[index]] || 'Variable conditions'
-    const turkishPlacePhrase = place.name.toLocaleLowerCase('tr-TR').replace(/ı/g, 'i') === 'istanbul' ? "İstanbul'da" : `${place.name}'de`
+    const turkishPlacePhrase = localizedPlaceName.toLocaleLowerCase('tr-TR').replace(/ı/g, 'i') === 'istanbul' ? "İstanbul'da" : `${localizedPlaceName}'de`
     const summary = isTurkish
       ? rain >= 70
         ? `\n\n${turkishPlacePhrase} bugün ${conditionText.toLocaleLowerCase('tr-TR')} bir hava bekleniyor. Yağış ihtimali yüksek; dışarı çıkarken şemsiye almanı öneririm.`
@@ -2058,7 +2065,7 @@ async function getLiveWeather(message: string, history: ChatHistoryItem[], timez
           : `\n\nExpect ${conditionEnglish.toLocaleLowerCase('en-US')} conditions in ${place.name} today, with a low chance of rain.`
     const details = isTurkish
       ? [
-          `- 📍 **Konum:** ${place.name}, ${place.country || ''}`,
+          `- 📍 **Konum:** ${localizedPlaceName}, ${localizedCountryName}`,
           `- 📅 **Tarih:** ${weatherDateLabel}`,
           `- 🌤️ **Hava durumu:** ${conditionText}`,
           `- 🌡️ **Sıcaklık:** En düşük ${min}°C, en yüksek ${max}°C`,
@@ -2081,7 +2088,7 @@ async function getLiveWeather(message: string, history: ChatHistoryItem[], timez
   }
   if (data.current) {
     return [
-      `📍 Konum: ${place.name}, ${place.country || ''}`,
+      `📍 Konum: ${localizedPlaceName}, ${localizedCountryName}`,
       `🕒 Güncel veri zamanı: ${data.current.time}`,
       `🌤️ Hava durumu: ${trLabels[data.current.weather_code] || 'Değişken hava koşulları'}`,
       `🌡️ Sıcaklık: ${data.current.temperature_2m}°C (hissedilen ${data.current.apparent_temperature}°C)`,
