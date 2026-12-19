@@ -1787,3 +1787,20 @@ html, body {
 .chat-box input.chat-input-en::placeholder {
   padding-left: 12px;
 }
+
+
+/* Keep the chat language selector beside the Ready / Researching status. */
+.chat-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 0 0 auto;
+}
+
+.chat-header-controls .language-toggle {
+  margin: 0;
+}
+
+.chat-header-controls .status {
+  margin-left: 0;
+}
