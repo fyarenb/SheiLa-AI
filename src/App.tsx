@@ -389,15 +389,15 @@ function renderSheilaContent(
 }
 
 function isTurkishUiMessage(message: string): boolean {
+  const normalized = message
+    .toLocaleLowerCase('tr-TR')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ı/g, 'i')
+
   return (
     /[çğıöşüÇĞİÖŞÜ]/.test(message) ||
-    /\\b(bir|ve|icin|nedir|nasil|mi|mu|bu|su|ile|merhaba|selam|ne|neler|kim|kimdir|nerede|hangi|neden|kac|arastir|hava|durumu|bugun|yarin)\\b/i.test(
-      message
-        .toLocaleLowerCase('tr-TR')
-        .normalize('NFD')
-        .replace(/[\\u0300-\\u036f]/g, '')
-        .replace(/ı/g, 'i'),
-    )
+    /\b(bir|ve|icin|nedir|nasil|mi|mu|bu|su|ile|merhaba|selam|ne|neler|kim|kimdir|nerede|hangi|neden|kac|arastir|hava|durumu|bugun|yarin|grup|grubu|hakkinda|neresi|saat|sicaklik|yagmur|ruzgar)\b/i.test(normalized)
   )
 }
 
@@ -519,6 +519,10 @@ function App() {
   const [loading, setLoading] = useState(false)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [isNextStepResponse, setIsNextStepResponse] = useState(false)
+  const latestUserMessage = [...messages].reverse().find((item) => item.role === 'user')?.content ?? ''
+  const isCurrentRequestTurkish = latestUserMessage
+    ? isTurkishUiMessage(latestUserMessage)
+    : isTurkishUi
   const submitResearchQuestion = (
     question: string,
     isNextStepResponse = false,
@@ -769,7 +773,7 @@ function App() {
               <div className="status">
                 <span className="status-dot" />
                 <span>
-                  {loading ? (isTurkishUi ? 'Araştırılıyor' : 'Researching') : (isTurkishUi ? 'Hazır' : 'Ready')}
+                  {loading ? (isCurrentRequestTurkish ? 'Araştırılıyor' : 'Researching') : (isTurkishUi ? 'Hazır' : 'Ready')}
                 </span>
               </div>
             </div>
@@ -818,15 +822,7 @@ function App() {
                 <div className="chat-message-content loading-content">
                   <LoadingPaw />
                   <span className="loading-text">
-                  {(() => {
-                    const latestUserMessage = [...messages]
-                      .reverse()
-                      .find((item) => item.role === 'user')?.content ?? ''
-                    const isTurkishQuestion =
-                      /[çğıöşüÇĞİÖŞÜ]/.test(latestUserMessage) ||
-                      /\b(bir|ve|için|nedir|nasıl|mı|mi|mu|mü|bu|şu|ile|merhaba|selam|napıyosun|napıyon|ne|neler|kim|kimdir|grup|grubu|hakkında|hakkinda|nerede|hangi|neden|kaç|kac|ara|araştır|arastir|açıkla|acikla|bul|incele|öner|oner)\b/i.test(latestUserMessage)
-                    return isTurkishQuestion ? 'Araştırılıyor...' : 'Researching...'
-                  })()}
+{isCurrentRequestTurkish ? 'Araştırılıyor...' : 'Researching...'}
                   </span> 
                  
                 </div>
@@ -848,8 +844,8 @@ function App() {
                 setMessage(event.target.value)
               }
               className={isTurkishUi ? 'chat-input-tr' : 'chat-input-en'}
-              placeholder={isTurkishUi ? 'SheiLa’dan araştırmasını istediğin konuyu yaz...' : 'Ask SheiLa to research something...'}
-              aria-label={isTurkishUi ? 'SheiLa’ya sor' : 'Ask SheiLa'}
+              placeholder={isCurrentRequestTurkish ? 'SheiLa’dan araştırmasını istediğin konuyu yaz...' : 'Ask SheiLa to research something...'}
+              aria-label={isCurrentRequestTurkish ? 'SheiLa’ya sor' : 'Ask SheiLa'}
             />
 
             <button
