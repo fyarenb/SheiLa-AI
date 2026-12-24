@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
+import { Analytics } from '@vercel/analytics/react'
 import './App.css'
 
 function SheilaWordmark({ className = '' }: { className?: string }) {
@@ -857,6 +858,7 @@ function App() {
             </button>
           </form>
         </section>
+        <Analytics />
       </main>
     )
   }
@@ -994,6 +996,7 @@ function App() {
         {isTurkishUi ? 'yanıtlarında ilgi düzeyine, güncelliğe, kaynak güvenilirliğine, bilgilerin doğrulanabilirliğine, pratik faydaya ve güvenliğe öncelik verir.' : 'prioritizes relevance, recency, source credibility, factual support, practical value, and safety.'}{' '}
         <span>♥</span>
       </p>
+      <Analytics />
     </main>
   )
 }
